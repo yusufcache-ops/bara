@@ -438,9 +438,7 @@ function ytbsView() {
   const tagOf = e => !e ? tag('Yok', 'bad') : e.durum === 'ok' ? tag('Girildi', 'ok') : e.durum === 'atlandi' ? tag('Atlandı', 'warn') : tag('Hata', 'bad');
   let listHtml;
   if (!rows.length) listHtml = `<div class="empty">Bugün henüz giriş zamanı gelmedi.</div>`;
-  else if (UI.showAll) listHtml = `<div class="g tbl"><div class="hd"><span class="c1">SAAT</span><span class="cn">YG</span><span class="cn">OG</span><span class="cn">MW</span><span class="cs">DURUM</span></div>${groupGaps(rows).map(l => l.gap
-      ? `<div class="tr bad"><span class="grow" style="font-weight:500">${hm(l.oldest)} – ${hm(l.newest)}</span><span class="m sm">${l.count} giriş</span><span class="cs">${tag('Yok', 'bad')}</span></div>`
-      : `<div class="tr t ${!l.r.e || l.r.e.durum !== 'ok' ? 'bad' : ''}"><span class="c1">${hm(l.r.t)}</span><span class="cn">${fmtNum(l.r.e?.yg)}</span><span class="cn">${fmtNum(l.r.e?.og)}</span><span class="cn">${fmtNum(l.r.e?.mw)}</span><span class="cs">${tagOf(l.r.e)}</span></div>`).join('')}</div>`;
+  else if (UI.showAll) listHtml = hourGroups(rows, tagOf);
   else if (!probs.length) listHtml = `<div class="empty">Bugün sorunlu saat yok.</div>`;
   else listHtml = `<div class="g list">${groupProblems(probs).map(([rs, reason]) => `<div class="it"><div class="grow"><div style="font-weight:500">${rs.length === 1 ? hm(rs[0].t) : hm(rs[rs.length - 1].t) + ' – ' + hm(rs[0].t)}</div><div class="m sm">${esc(reason)}${rs.length > 1 ? ' · ' + rs.length + ' giriş' : ''}</div></div>${tagOf(rs[0].e)}</div>`).join('')}</div>`;
   return `<div class="page">
@@ -460,15 +458,27 @@ function ytbsView() {
   <div class="f xs" style="padding:0 4px">Durdur botu PC'de kapatır. Test: değerleri okur ve kutulara yazar, kaydetmez (+ basmaz).</div>
   </div>`;
 }
-function tag(t, k) { const c = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)' }[k]; return `<span class="tag" style="color:${c};background:color-mix(in srgb,${c} 15%,transparent)">${t}</span>`; }
-function groupGaps(rows) {
-  const out = [];
-  for (let i = 0; i < rows.length;) {
-    if (!rows[i].e) { let j = i; while (j + 1 < rows.length && !rows[j + 1].e) j++; out.push(j > i ? { gap: true, newest: rows[i].t, oldest: rows[j].t, count: j - i + 1 } : { r: rows[i] }); i = j + 1; }
-    else out.push({ r: rows[i++] });
-  }
-  return out;
+/** Vardiya sekmeleri (00-08, 08-16, 16-24); her satır bir saat, dokununca 15 dakikalıkları açılır. */
+function hourGroups(rows, tagOf) {
+  const nowH = new Date().getHours();
+  if (UI.block == null) UI.block = Math.floor(nowH / 8);
+  if (UI.openHour === undefined) UI.openHour = nowH;
+  const by = {};
+  rows.forEach(r => { const d = new Date(r.t), h = d.getHours() === 0 && d.getMinutes() === 0 ? 24 : d.getHours(); (by[h] = by[h] || []).push(r); });
+  const seg = `<div class="g seg">${['00–08', '08–16', '16–24'].map((l, i) => `<div class="${UI.block === i ? 'on' : ''}" data-act="block" data-v="${i}">${l}</div>`).join('')}</div>`;
+  const hours = [...Array(8)].map((_, i) => UI.block * 8 + i).filter(h => by[h]).reverse();
+  if (!hours.length) return seg + `<div class="empty">${UI.block * 8 > nowH ? 'Bu vardiyanın saati henüz gelmedi.' : 'Bu aralıkta giriş yok.'}</div>`;
+  return seg + `<div class="g" style="overflow:hidden">${hours.map((h, i) => {
+    const list = by[h].slice().sort((a, b) => a.t - b.t), ok = list.filter(r => r.e?.durum === 'ok').length;
+    const head = (list.find(r => r.e && new Date(r.t).getMinutes() === 0) || [...list].reverse().find(r => r.e))?.e;
+    const open = UI.openHour === h;
+    return `<div style="${i ? 'border-top:1px solid var(--line)' : ''}"><div class="row click" style="padding:12px 14px" data-act="hour" data-v="${h}">
+      <span class="t" style="width:52px;font-weight:600">${pad(h)}:00</span><span class="grow m sm t ell">${head ? `YG ${fmtNum(head.yg)} · ${fmtNum(head.mw)} MW` : 'Kayıt yok'}</span>
+      <span class="sm" style="color:${ok === list.length ? 'var(--ok)' : 'var(--warn)'}">${ok}/${list.length}</span><span class="m">${open ? '▾' : '▸'}</span></div>
+      ${open ? `<div class="tbl">${list.slice().reverse().map(r => `<div class="tr t ${!r.e || r.e.durum !== 'ok' ? 'bad' : ''}" style="padding-left:26px"><span class="c1">${hm(r.t)}</span><span class="cn">${fmtNum(r.e?.yg)}</span><span class="cn">${fmtNum(r.e?.og)}</span><span class="cn">${fmtNum(r.e?.mw)}</span><span class="cs">${tagOf(r.e)}</span></div>`).join('')}</div>` : ''}</div>`;
+  }).join('')}</div>`;
 }
+function tag(t, k) { const c = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)' }[k]; return `<span class="tag" style="color:${c};background:color-mix(in srgb,${c} 15%,transparent)">${t}</span>`; }
 function groupProblems(ps) {
   const reason = r => (r.e && r.e.hata) || (!r.e ? 'Kayıt yok, bot kapalıydı' : 'Hata');
   const out = []; let cur = [];
@@ -586,6 +596,8 @@ document.addEventListener('click', async ev => {
       reload('ytbs_durum'); break;
     }
     case 'showAll': UI.showAll = !UI.showAll; render(); break;
+    case 'block': UI.block = +v; render(); break;
+    case 'hour': UI.openHour = UI.openHour === +v ? -1 : +v; render(); break;
     case 'name': UI.modal = { type: 'name' }; render(); break;
     case 'saveName': { const n = $('#mName').value.trim(); if (!n) { toast('Ad boş olamaz', 'warn'); break; } if (await tryDo(() => api('POST', '/rest/v1/kullanicilar', { uid: sess.uid, ad: n }, 'resolution=merge-duplicates,return=minimal'), 'Ad kaydedildi')) { UI.modal = null; reload('kullanicilar'); } break; }
     case 'password': UI.modal = { type: 'password' }; render(); break;
