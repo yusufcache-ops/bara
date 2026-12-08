@@ -83,7 +83,7 @@ async function token() {
   }
   return sess.access;
 }
-async function api(method, path, body, prefer) {
+async function api(method, path, body, prefer, retried) {
   const h = { apikey: KEY, Authorization: 'Bearer ' + await token() };
   if (body !== undefined) h['Content-Type'] = 'application/json';
   if (prefer) h.Prefer = prefer;
@@ -91,6 +91,7 @@ async function api(method, path, body, prefer) {
   try { r = await fetch(URL_ + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch (e) { throw new Error('Sunucuya ulaşılamadı, internet bağlantını kontrol et'); }
   const t = await r.text();
+  if (r.status === 401 && !retried && sess) { sess.exp = 0; return api(method, path, body, prefer, true); } // oturum yenilenip bir kez daha denenir
   if (!r.ok) { let m = t; try { const j = JSON.parse(t); m = j.message || j.msg || t; } catch (_) {} throw new Error(/row-level security|permission/i.test(m) ? NO_PERM : m); }
   return t ? JSON.parse(t) : null;
 }
@@ -243,11 +244,20 @@ function render() {
   const app = $('#app');
   if (!sess) { if (!app.querySelector('.login')) app.innerHTML = loginView(); return; }
   const y = window.scrollY;
+  // Yeniden çizimde yazılanlar ve imleç kaybolmasın (pencereler, arama kutusu)
+  const vals = {}; app.querySelectorAll('input[id]').forEach(i => { vals[i.id] = i.value; });
+  const act = document.activeElement, focusId = act && act.id && app.contains(act) ? act.id : null;
+  const sel = focusId && act.selectionStart != null ? [act.selectionStart, act.selectionEnd] : null;
   let body;
   if (!S.loaded) body = `<div class="page"><div class="row m" style="padding:40px 0;justify-content:center"><div class="spin"></div>Bağlanıyor...</div></div>`;
   else body = ({ home: homeView, shift: shiftView, files: filesView, team: teamView, ytbs: ytbsView, profile: profileView }[UI.tab] || homeView)();
   const topbar = (UI.tab === 'files' && UI.section) ? '' : `<div class="top"><button class="iconbtn" data-act="drawer" aria-label="Menü">${ico('menu', 2)}</button><span style="font-size:18px;font-weight:600">Bara</span></div>`;
+  const modalKey = UI.modal ? JSON.stringify([UI.modal.type, UI.modal.r, UI.modal.day]) : '';
   app.innerHTML = topbar + body + drawerView() + (UI.modal ? modalView() : '');
+  if (modalKey && modalKey === render.lastModal) for (const [id, v] of Object.entries(vals)) { const i = document.getElementById(id); if (i && i.type !== 'file') i.value = v; }
+  else if (vals.search != null) { const i = document.getElementById('search'); if (i) i.value = UI.search; }
+  render.lastModal = modalKey;
+  if (focusId) { const i = document.getElementById(focusId); if (i) { i.focus({ preventScroll: true }); if (sel) try { i.setSelectionRange(sel[0], sel[1]); } catch (_) {} } }
   window.scrollTo(0, y);
 }
 
@@ -334,7 +344,8 @@ function shiftView() {
   const plan = dayPlan(sel);
   const strip = `<div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${days.map((d, i) => `<div class="chip ${UI.shiftDay === i ? 'on' : ''}" style="text-align:center;min-width:54px;border-radius:16px;padding:8px 6px" data-act="sday" data-v="${i}"><div class="xs ${UI.shiftDay === i ? '' : 'm'}">${i === 0 ? 'Bugün' : GUN_KISA[d.getDay()]}</div><div style="font-size:17px;font-weight:600">${d.getDate()}</div></div>`).join('')}</div>`;
   const planCard = `<div class="g list">${plan.length ? plan.map(d => `<div class="it">${avatar(personByName(d.name), 36, d.name)}<div class="grow"><div class="ell" style="font-weight:500">${esc(d.name)}</div><div class="m sm">${range(d)}</div></div>${d.backup ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yedek</span>` : ''}</div>`).join('') : `<div class="it m">Bu gün için kayıt yok</div>`}</div>`;
-  const ym = UI.shiftMonth || ymStr(today), m = S.shifts.find(x => x.ay === ym);
+  const ym = UI.shiftMonth || ymStr(today);
+  const m = UI.editMonth && UI.editMonth.ay === ym ? UI.editMonth : S.shifts.find(x => x.ay === ym);
   const [Y, M] = ym.split('-').map(Number);
   const menu = `<button class="iconbtn" data-act="smenu" aria-label="Menü">${ico('dots', 2.4)}</button>`;
   return `<div class="page">${header('Vardiya', `${today.getDate()} ${AYLAR[today.getMonth()]} ${GUNLER[today.getDay()]}`, menu)}
@@ -350,7 +361,7 @@ function monthTable(m, Y, M, today) {
   const n = new Date(Y, M, 0).getDate(), ti = (today.getFullYear() === Y && today.getMonth() + 1 === M) ? today.getDate() - 1 : -1;
   let h = `<div class="mt"><table><tr><th class="n">Ad</th>${[...Array(n)].map((_, i) => `<th class="${i === ti ? 'today' : ''}">${i + 1}</th>`).join('')}</tr>`;
   m.rows.forEach((r, ri) => { h += `<tr><td class="n">${esc(r.ad)}</td>${[...Array(n)].map((_, i) => `<td class="${i === ti ? 'today' : ''} ${UI.editMonth ? 'click' : ''}" ${UI.editMonth ? `data-act="cell" data-r="${ri}" data-d="${i}"` : ''}>${esc(norm(r.kodlar[i] || ''))}</td>`).join('')}</tr>`; });
-  return h + '</table></div>' + (UI.editMonth ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="addrow">Kişi ekle</button><button class="btn pri" data-act="saveMonth">Kaydet</button></div>` : '');
+  return h + '</table></div>' + (UI.editMonth ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="cancelMonth">Vazgeç</button><button class="btn" data-act="addrow">Kişi ekle</button><button class="btn pri" data-act="saveMonth">Kaydet</button></div>` : '');
 }
 
 // ---------- Dosyalar ----------
@@ -535,6 +546,7 @@ document.addEventListener('click', async ev => {
     }
     case 'cell': { const r = UI.editMonth.rows[+el.dataset.r]; UI.modal = { type: 'code', r: +el.dataset.r, day: +el.dataset.d, name: r.ad, cur: r.kodlar[+el.dataset.d] || '' }; render(); break; }
     case 'setCode': { const m = UI.modal, r = UI.editMonth.rows[m.r]; while (r.kodlar.length <= m.day) r.kodlar.push(''); r.kodlar[m.day] = v; UI.modal = null; render(); break; }
+    case 'cancelMonth': UI.editMonth = null; render(); break;
     case 'addrow': UI.modal = { type: 'addrow' }; render(); setTimeout(() => $('#newRow')?.focus(), 50); break;
     case 'saveRow': { const n = $('#newRow').value.trim(); if (n) UI.editMonth.rows.push({ ad: n, kodlar: [] }); UI.modal = null; render(); break; }
     case 'saveMonth': {
@@ -586,7 +598,7 @@ document.addEventListener('click', async ev => {
     case 'mok': { const fn = UI.modal.fn; UI.modal = null; render(); await fn(); break; }
   }
 });
-document.addEventListener('input', ev => { if (ev.target.id === 'search') { UI.search = ev.target.value; const pos = ev.target.selectionStart; render(); const s = $('#search'); s.focus(); s.setSelectionRange(pos, pos); } });
+document.addEventListener('input', ev => { if (ev.target.id === 'search') { UI.search = ev.target.value; render(); } });
 document.addEventListener('submit', async ev => {
   if (ev.target.id !== 'loginForm') return;
   ev.preventDefault();
@@ -617,15 +629,22 @@ function pickFiles() {
 }
 async function openFile(f, share) {
   if (!f) return;
+  const pdf = /pdf/i.test(f.tur || '') || /\.pdf$/i.test(f.ad);
+  // Pencere tıklama anında açılır; indirme bitince içine yüklenir (yoksa telefonlar engelliyor)
+  const win = !share && pdf ? window.open('', '_blank') : null;
   toast('Dosya açılıyor...');
   try {
     const blob = await storageGet('dosyalar', f.yol);
     const file = new File([blob], f.ad, { type: f.tur || blob.type });
-    if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: f.ad }); return; }
-    const url = URL.createObjectURL(file), a = document.createElement('a');
-    a.href = url; if (share || !/pdf/i.test(f.tur || '')) a.download = f.ad; else a.target = '_blank';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (e) { if (e.name !== 'AbortError') toast(e.message || 'Dosya indirilemedi', 'err'); }
+    if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: f.ad }); return; }
+      catch (e) { if (e.name === 'AbortError') return; } // paylaşım açılamadıysa indirilir
+    }
+    const url = URL.createObjectURL(file);
+    if (win) { win.location.href = url; }
+    else { const a = document.createElement('a'); a.href = url; a.download = f.ad; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { if (win) win.close(); toast(e.message || 'Dosya indirilemedi', 'err'); }
 }
 function pickPhoto() {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
@@ -660,6 +679,21 @@ async function changePassword() {
   UI.modal = null; render(); toast('Şifre değiştirildi', 'ok');
 }
 
+// ---------- geri tuşu (telefon/tarayıcı) ----------
+// Geçmişte hep bir adım tutulur: geri basılınca önce pencere, menü, bölüm kapanır, sonra ana sayfaya dönülür.
+function armBack() { if (!history.state || !history.state.bara) history.pushState({ bara: 1 }, ''); }
+window.addEventListener('popstate', () => {
+  if (!sess) return;
+  let handled = true;
+  if (UI.modal) UI.modal = null;
+  else if (UI.drawer) UI.drawer = false;
+  else if (UI.menuFile) UI.menuFile = null;
+  else if (UI.tab === 'files' && UI.section) UI.section = null;
+  else if (UI.tab !== 'home') { UI.tab = 'home'; sessionStorage.setItem('tab', 'home'); window.scrollTo(0, 0); }
+  else handled = false;
+  if (handled) { render(); armBack(); } else history.back();
+});
+
 // ---------- başlatma ----------
 function logout(expired) {
   untrack(); try { ws && ws.close(); } catch (_) {}
@@ -669,6 +703,7 @@ function logout(expired) {
   render();
 }
 async function start() {
+  armBack();
   render();
   api('POST', '/rest/v1/kullanicilar', { uid: sess.uid, kadi: sess.username }, 'resolution=merge-duplicates,return=minimal').catch(() => {});
   touch();
