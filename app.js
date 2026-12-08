@@ -349,7 +349,7 @@ function shiftView() {
   const [Y, M] = ym.split('-').map(Number);
   const menu = `<button class="iconbtn" data-act="smenu" aria-label="Menü">${ico('dots', 2.4)}</button>`;
   return `<div class="page">${header('Vardiya', `${today.getDate()} ${AYLAR[today.getMonth()]} ${GUNLER[today.getDay()]}`, menu)}
-  ${UI.menuFile === 'shift' ? `<div style="position:relative"><div class="menu" style="top:-8px"><div data-act="sedit">Düzenle / elle oluştur</div><div data-act="sdel" style="color:var(--bad)">Sil</div><div class="m sm" style="cursor:default">PDF'ten yükleme uygulamada</div></div></div>` : ''}
+  ${UI.menuFile === 'shift' ? `<div style="position:relative"><div class="menu" style="top:-8px"><div data-act="sedit">Düzenle / elle oluştur</div><div data-act="sdel" style="color:var(--bad)">Sil</div><div data-act="spdf">PDF'ten yükle</div></div></div>` : ''}
   ${nowCard}${strip}${planCard}
   <div class="g" style="padding:12px 14px"><div class="row click" data-act="mtoggle"><span class="grow" style="font-weight:500">Aylık çizelge</span><span class="m">${ico(UI.monthOpen ? 'up' : 'down')}</span></div>
   ${UI.monthOpen ? `<div class="row" style="margin:10px 0"><button class="iconbtn" data-act="mprev">${ico('left')}</button><span class="grow" style="text-align:center;font-weight:500">${AYLAR[M - 1]} ${Y}</span><button class="iconbtn" data-act="mnext">${ico('right')}</button></div>
@@ -536,6 +536,7 @@ document.addEventListener('click', async ev => {
       UI.editMonth = { ay: ym, rows: m ? JSON.parse(JSON.stringify(m.rows)) : S.people.map(p => ({ ad: p.ad || p.kadi, kodlar: [] })) };
       UI.monthOpen = true; render(); toast('Hücreye dokunup kod seç, sonra Kaydet', 'info'); break;
     }
+    case 'spdf': UI.menuFile = null; render(); if (!isAdmin()) { toast(NO_PERM, 'warn'); break; } importShiftPdf(); break;
     case 'sdel': {
       UI.menuFile = null;
       if (!isAdmin()) { toast(NO_PERM, 'warn'); render(); break; }
@@ -607,6 +608,78 @@ document.addEventListener('submit', async ev => {
   try { setSess(await authReq({ email: `${u}@${DOMAIN}`, password: f.p.value }, 'password')); start(); }
   catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Giriş yap'; }
 });
+
+// ---------- vardiya çizelgesi PDF'i (pdf.js, cdnjs'ten gerektiğinde yüklenir) ----------
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((ok, fail) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+    sc.onerror = () => fail(new Error('PDF okuyucu yüklenemedi, internet bağlantını kontrol et'));
+    document.head.appendChild(sc);
+  });
+}
+/** PDF metni, satırlar konumlarına göre sıralı (uygulamadaki PDFBox "sortByPosition" gibi). */
+async function pdfText(buf) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: buf }).promise;
+  const out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 });
+    const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
+    const lines = [];
+    for (const it of items) {
+      // Ekrandaki konuma çevrilir: sayfa döndürülmüş (yatay) olsa da satırlar doğru çıkar
+      const t = lib.Util.transform(vp.transform, it.transform);
+      const x = t[4], y = t[5], h = Math.hypot(t[2], t[3]) || 8;
+      let l = lines.find(L => Math.abs(L.y - y) < h * 0.5);
+      if (!l) { l = { y, parts: [] }; lines.push(l); }
+      l.parts.push([x, it.str]);
+    }
+    lines.sort((a, b) => a.y - b.y).forEach(l => out.push(l.parts.sort((a, b) => a[0] - b[0]).map(p => p[1]).join(' ')));
+  }
+  return out.join('\n');
+}
+const AYLAR_UP = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+/** Uygulamadaki ShiftPdfParser'ın aynısı: "AY YYYY VARDİYA" başlığı, personel satırları, gün sayısı tutmayan satır atlanır. */
+function parseShiftPdf(text) {
+  const up = trUp(text);
+  const m = new RegExp('(' + AYLAR_UP.join('|') + ')\\s+(20\\d\\d)\\s+VARDİYA').exec(up);
+  if (!m) return { error: 'Çizelgenin ayı bulunamadı ("Aralık 2026 Vardiya Çizelgesi" gibi bir başlık olmalı)' };
+  const Y = +m[2], M = AYLAR_UP.indexOf(m[1]) + 1, days = new Date(Y, M, 0).getDate();
+  const st = up.indexOf('VARDİYA PERSONELİ'), s0 = st >= 0 ? st : 0;
+  const en = up.indexOf('VARDİYA ÇALIŞMA KODU', s0), e0 = en >= 0 ? en : up.length;
+  const rows = [], skipped = [];
+  for (const line of text.substring(s0, e0).split('\n')) {
+    const tokens = line.trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length || trUp(line).includes('PERSONEL')) continue;
+    const nameParts = [];
+    for (const t of tokens) { if (ALL_CODES.includes(norm(t)) || !/\p{L}/u.test(t) || /\d/.test(t)) break; nameParts.push(t); }
+    if (nameParts.length < 2) continue;
+    const codes = tokens.slice(nameParts.length).map(norm);
+    const name = nameParts.map(w => { const l = w.toLocaleLowerCase('tr'); return l.charAt(0).toLocaleUpperCase('tr') + l.slice(1); }).join(' ');
+    if (codes.length === days && codes.every(c => ALL_CODES.includes(c))) rows.push({ ad: name, kodlar: codes }); else skipped.push(name);
+  }
+  if (!rows.length) return { error: 'Çizelgede kişi satırı bulunamadı', skipped };
+  return { ay: `${Y}-${pad(M)}`, rows, skipped };
+}
+function importShiftPdf() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf';
+  i.onchange = async () => {
+    const file = i.files[0]; if (!file) return;
+    toast('Çizelge okunuyor...');
+    try {
+      const r = parseShiftPdf(await pdfText(await file.arrayBuffer()));
+      if (r.error) { toast(r.error, 'err'); return; }
+      const [Y, M] = r.ay.split('-').map(Number);
+      UI.shiftMonth = r.ay; UI.monthOpen = true; UI.editMonth = { ay: r.ay, rows: r.rows };
+      render();
+      toast(`${AYLAR[M - 1]} ${Y}: ${r.rows.length} kişi okundu. Kontrol edip Kaydet'e bas.` + (r.skipped.length ? ` Atlanan: ${r.skipped.join(', ')}` : ''), 'ok');
+    } catch (e) { toast(e.message || 'PDF okunamadı', 'err'); }
+  };
+  i.click();
+}
 
 // ---------- dosya işleri ----------
 function pickFiles() {
