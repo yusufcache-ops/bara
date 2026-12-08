@@ -26,13 +26,7 @@ function clock(ms) {
   if (sameDay(ms, now - 864e5)) return 'dün ' + t;
   return d.getDate() + '.' + (d.getMonth() + 1) + ' ' + t;
 }
-function lastSeen(ms) {
-  if (!ms) return 'Hiç görülmedi';
-  const dk = Math.floor((Date.now() - ms) / 60000);
-  if (dk < 1) return 'Az önce görüldü';
-  if (dk < 60) return dk + ' dk önce görüldü';
-  return 'Son görülme ' + clock(ms);
-}
+function lastSeen(ms) { return ms ? 'Son görülme ' + clock(ms) : 'Henüz görülmedi'; } // uygulamadaki gibi
 const ymStr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
 const personKey = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]/g, '');
 const initials = s => (String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => trUp(w[0] || '')).join('')) || '?';
@@ -427,7 +421,7 @@ function ytbsView() {
   let cells = '';
   for (let i = 1; i <= 96; i++) {
     const t = ds + i * SLOT, e = by[t];
-    const c = e?.durum === 'ok' ? 'var(--ok)' : e?.durum === 'atlandi' ? 'var(--warn)' : e ? 'var(--bad)' : t <= now - 6e5 ? 'var(--bad)' : 'var(--line)';
+    const c = e?.durum === 'ok' ? 'var(--ok)' : e?.durum === 'atlandi' ? 'var(--warn)' : e ? 'var(--bad)' : t <= now - 6e5 ? 'var(--bad)' : 'color-mix(in srgb,var(--faint) 22%,transparent)';
     cells += `<span style="background:${c}" title="${hm(t)}"></span>`;
   }
   const last = rows.find(r => r.e)?.e, m = S.manual[0], mToday = m && sameDay(m.t, now);
@@ -498,7 +492,7 @@ function profileView() {
     <div><div style="font-size:20px;font-weight:600">${esc(myName())}</div><div class="m sm">${esc(sess.username)}</div></div>${roleTag}
   </div>
   <div class="g list">
-    ${item('name', 'user', 'Görünen ad', esc(p.ad || 'Ayarlanmadı'))}
+    ${item('name', 'user', 'Görünen ad', esc(displayName(p)))}
     ${item('password', 'lock', 'Şifre değiştir', '')}
     ${item('theme', 'moon', 'Tema', { system: 'Sistem', dark: 'Koyu', light: 'Açık' }[t])}
     ${p.foto ? item('photoDel', 'cam', 'Fotoğrafı kaldır', '') : ''}
@@ -513,7 +507,7 @@ function modalView() {
   const m = UI.modal;
   let inner = '';
   if (m.type === 'confirm') inner = `<h3>${esc(m.title)}</h3><div class="m">${esc(m.text)}</div><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="mok" style="${m.danger ? 'background:var(--bad);box-shadow:none' : ''}">${esc(m.ok || 'Tamam')}</button></div>`;
-  if (m.type === 'name') inner = `<h3>Görünen ad</h3><div class="m sm">Yüklediğin dosyalarda bu ad görünür.</div><input class="inp" id="mName" maxlength="40" value="${esc(me().ad || '')}"><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveName">Kaydet</button></div>`;
+  if (m.type === 'name') inner = `<h3>Görünen ad</h3><div class="m sm">Yüklediğin dosyalarda bu ad görünür.</div><input class="inp" id="mName" maxlength="40" value="${esc(displayName(me()))}"><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveName">Kaydet</button></div>`;
   if (m.type === 'password') inner = `<h3>Şifre değiştir</h3><div class="field"><label>Mevcut şifre</label><input class="inp" id="pw0" type="password"></div><div class="field"><label>Yeni şifre</label><input class="inp" id="pw1" type="password"></div><div class="field"><label>Yeni şifre (tekrar)</label><input class="inp" id="pw2" type="password"></div><div id="pwErr" class="sm" style="color:var(--bad)"></div><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="savePw">Değiştir</button></div>`;
   if (m.type === 'theme') inner = `<h3>Tema</h3>${[['system', 'Sistem'], ['dark', 'Koyu'], ['light', 'Açık']].map(([k, l]) => `<div class="chip ${(localStorage.getItem('tema') || 'system') === k ? 'on' : ''}" style="text-align:center" data-act="setTheme" data-v="${k}">${l}</div>`).join('')}`;
   if (m.type === 'manual') { const l = S.manual[0]; inner = `<h3>Kademe ve yağ sıcaklığı</h3><div class="m sm">Bot bundan sonraki saatlik satırlara bu değerleri yazar. Günde bir kez girmen yeterli.</div><div class="field"><label>Kademe</label><input class="inp" id="mk" inputmode="numeric" value="${l?.kademe ?? ''}"></div><div class="field"><label>Yağ sıcaklığı (°C)</label><input class="inp" id="my" inputmode="decimal" value="${l ? fmtNum(l.yag) : ''}"></div><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveManual">Kaydet</button></div>`; }
