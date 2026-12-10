@@ -110,6 +110,18 @@ button{font:inherit;color:inherit}
 .menu{position:absolute;right:8px;top:44px;background:var(--raised);border:1px solid var(--line);border-radius:14px;z-index:10;min-width:140px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .menu div{padding:12px 14px;cursor:pointer}
 .menu div:hover{background:var(--glass)}
+.strip{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.strip::-webkit-scrollbar{display:none}
+.chip.sm{padding:6px 10px;font-size:12px;border-radius:10px;cursor:default}
+.sema{padding:0;overflow:hidden}
+.sema .semaok{transition:transform .3s;display:flex}
+.sema .semaok svg{width:22px;height:22px}
+.sema.acik .semaok{transform:rotate(180deg)}
+.sema .govde{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s ease}
+.sema.acik .govde{grid-template-rows:1fr}
+.sema .ic{overflow:hidden}
+.sema .alan{position:relative;height:440px;margin:0 10px 10px;border-radius:14px;background:#091527;overflow:hidden;touch-action:pan-y}
+.sema .alan svg{position:absolute;left:0;top:0;height:auto;transform-origin:0 0}
 </style>
 </head>
 <body>

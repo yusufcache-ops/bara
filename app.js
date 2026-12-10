@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.0';
+const VERSION = 'Bara Web 1.1';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -219,6 +219,7 @@ const range = d => { const f = t => { const x = new Date(t); return pad(x.getHou
 
 // ---------- uygulama durumu ----------
 const UI = { tab: sessionStorage.getItem('tab') || 'home', drawer: false, section: null, search: '', modal: null, chart: 2, menuFile: null, shiftDay: 0, shiftMonth: null, monthOpen: false, showAll: false };
+const TAB_COLORS = { home: '#7FB0FF', shift: '#5EE0C0', files: '#FFC83D', team: '#C49BFF', ytbs: '#FF8FA3', profile: '#A9B8D4' };
 const TABS = [['home', 'Ana sayfa', 'home'], ['shift', 'Vardiya', 'book'], ['files', 'Dosyalar', 'folder'], ['team', 'Ekip', 'users'], ['ytbs', 'YTBS', 'chart'], ['profile', 'Profil', 'user']];
 const SECTIONS = [['vardiya', 'Vardiya', 'Vardiya çizelgeleri'], ['degerler', 'Değerler', 'Değer kağıtları'], ['aylik', 'Aylık faaliyet', 'Aylık raporlar'], ['diger', 'Diğer', 'Diğer dosyalar']];
 function go(tab) { UI.tab = tab; UI.drawer = false; UI.section = null; UI.menuFile = null; sessionStorage.setItem('tab', tab); render(); window.scrollTo(0, 0); }
@@ -253,11 +254,12 @@ function render() {
   render.lastModal = modalKey;
   if (focusId) { const i = document.getElementById(focusId); if (i) { i.focus({ preventScroll: true }); if (sel) try { i.setSelectionRange(sel[0], sel[1]); } catch (_) {} } }
   window.scrollTo(0, y);
+  if (UI.tab === 'home') semaBind();
 }
 
 function loginView() {
   return `<div class="login">
-  <div class="row" style="gap:14px;margin-bottom:8px"><span class="iconbtn" style="width:56px;height:56px;border-radius:18px;color:var(--brandSoft)"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span>
+  <div class="row" style="gap:14px;margin-bottom:8px"><img src="icon.svg" width="56" height="56" alt="" style="border-radius:18px;display:block">
   <div><div class="h1">Bara</div><div class="m sm">Nizip OSB Mobil TM</div></div></div>
   <form id="loginForm" class="col">
     <div class="field"><label>Kullanıcı adı</label><input class="inp" name="u" autocomplete="username" autocapitalize="none" required></div>
@@ -273,7 +275,7 @@ function drawerView() {
   return `<div class="scrim ${UI.drawer ? 'on' : ''}" data-act="drawer"></div>
   <nav class="drawer ${UI.drawer ? 'on' : ''}">
     <div class="row" style="padding:8px;gap:12px;margin-bottom:6px">${avatar(p, 48)}<div class="grow"><div style="font-size:16px;font-weight:500">Bara</div><div class="m sm ell">${esc(sess.username)}</div></div></div>
-    ${TABS.map(([k, l, ic]) => `<div class="nav ${UI.tab === k ? 'on' : ''}" data-act="go" data-v="${k}"><span class="ic">${ico(ic)}</span><div class="grow"><div style="font-weight:500">${l}</div><div class="m sm ell">${esc(sub[k])}</div></div></div>`).join('')}
+    ${TABS.map(([k, l, ic]) => `<div class="nav ${UI.tab === k ? 'on' : ''}" data-act="go" data-v="${k}"><span class="ic" style="${UI.tab === k ? '' : 'color:' + TAB_COLORS[k]}">${ico(ic)}</span><div class="grow"><div style="font-weight:500">${l}</div><div class="m sm ell">${esc(sub[k])}</div></div></div>`).join('')}
     <div style="margin-top:auto;padding:0 12px" class="f xs">${VERSION} · Nizip OSB Mobil TM</div>
   </nav>`;
 }
@@ -298,7 +300,53 @@ function homeView() {
   ${lineChart(data)}
   <div class="row f xs" style="margin-top:6px"><span class="grow">24 saat önce</span><span>şimdi</span></div>
   ${data.length ? `<div class="row m sm" style="margin-top:6px"><span class="grow">En düşük ${fmtNum(Math.min(...data))} ${unit}</span><span>En yüksek ${fmtNum(Math.max(...data))} ${unit}</span></div>` : ''}
-  </div></div>`;
+  </div>${schemaCard()}</div>`;
+}
+// Tek hat şeması: dokununca aşağı açılır; iki parmakla yakınlaştır, tek parmakla kaydır, çift dokun sıfırla
+const SEMA_SVG = `<svg id="sema" viewBox="0 0 400 860" fill="none" stroke-linecap="round" stroke-linejoin="round"> <defs> <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8FB2FF"/></marker> <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2BD49A"/></marker> <g id="toprak" stroke="#FFC83D" stroke-width="2"><path d="M0 -8v16M-5 -5v10M-10 -2v4"/></g> </defs> <!-- 170 kV bara --> <text x="200" y="28" text-anchor="middle" fill="#8FB2FF" font-size="13" font-weight="600">170 kV</text> <line x1="60" y1="44" x2="340" y2="44" stroke="#8FB2FF" stroke-width="4" marker-start="url(#okm)" marker-end="url(#okm)"/> <text x="40" y="49" text-anchor="end" fill="#EAF1FF" font-size="12">Belkıs</text> <text x="360" y="49" fill="#EAF1FF" font-size="12">Kilis</text> <circle cx="200" cy="44" r="5" fill="#8FB2FF"/> <g stroke="#8FB2FF" stroke-width="2.5"> <!-- iniş --> <line x1="200" y1="44" x2="200" y2="110"/> <!-- 9700-B topraklama --> <line x1="200" y1="96" x2="160" y2="96"/> <line x1="160" y1="96" x2="138" y2="84"/> <line x1="130" y1="96" x2="112" y2="96"/> <!-- 9707 ayırıcı --> <line x1="200" y1="110" x2="200" y2="128"/> <line x1="200" y1="150" x2="214" y2="124"/> <line x1="200" y1="150" x2="200" y2="210"/> <!-- 9700-A topraklama --> <line x1="200" y1="196" x2="160" y2="196"/> <line x1="160" y1="196" x2="138" y2="184"/> <line x1="130" y1="196" x2="112" y2="196"/> <!-- 9706 kesici --> <line x1="200" y1="210" x2="200" y2="232"/> <rect x="189" y="232" width="22" height="40" rx="4" fill="#14284A"/> <line x1="200" y1="272" x2="200" y2="330"/> <!-- 9700 topraklama --> <line x1="200" y1="312" x2="160" y2="312"/> <line x1="160" y1="312" x2="138" y2="300"/> <line x1="130" y1="312" x2="112" y2="312"/> <!-- 9705 ayırıcı --> <line x1="200" y1="330" x2="200" y2="346"/> <line x1="200" y1="368" x2="214" y2="342"/> <line x1="200" y1="368" x2="200" y2="392"/> </g> <circle cx="200" cy="96" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="196" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="312" r="3.5" fill="#8FB2FF"/> <use href="#toprak" x="108" y="96"/><use href="#toprak" x="108" y="196"/><use href="#toprak" x="108" y="312"/> <text x="150" y="76" text-anchor="end" fill="#A3B3CE" font-size="11">9700-B</text> <text x="224" y="142" fill="#EAF1FF" font-size="12">9707</text> <text x="150" y="176" text-anchor="end" fill="#A3B3CE" font-size="11">9700-A</text> <text x="224" y="256" fill="#EAF1FF" font-size="12">9706</text> <text x="150" y="292" text-anchor="end" fill="#A3B3CE" font-size="11">9700</text> <text x="224" y="360" fill="#EAF1FF" font-size="12">9705</text> <!-- Transformatör A --> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="2.5"/> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="2.5"/> <text x="234" y="408" fill="#EAF1FF" font-size="12" font-weight="600">Transformatör A</text> <text x="234" y="424" fill="#A3B3CE" font-size="11">170/36 kV</text> <text x="234" y="439" fill="#A3B3CE" font-size="11">30/50 MVA</text> <text x="234" y="454" fill="#A3B3CE" font-size="11">EKOS</text> <!-- 36 kV taraf --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="200" y1="468" x2="200" y2="500"/> <rect x="189" y="500" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="200" y1="540" x2="200" y2="590"/> <line x1="200" y1="570" x2="160" y2="570"/> <line x1="160" y1="570" x2="138" y2="558"/> <line x1="130" y1="570" x2="112" y2="570"/> <line x1="200" y1="590" x2="200" y2="604"/> <line x1="200" y1="626" x2="214" y2="600"/> <line x1="200" y1="626" x2="200" y2="660"/> </g> <circle cx="200" cy="570" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="108" y="570"/> <text x="224" y="524" fill="#EAF1FF" font-size="12">1H01</text> <text x="224" y="539" fill="#A3B3CE" font-size="11">36 kV TR-A giriş</text> <!-- 36 kV bara --> <line x1="80" y1="660" x2="320" y2="660" stroke="#2BD49A" stroke-width="4"/> <circle cx="200" cy="660" r="5" fill="#2BD49A"/> <text x="236" y="652" fill="#2BD49A" font-size="13" font-weight="600">36 kV</text> <!-- 1H02 Nizip OSB --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="90" y1="660" x2="90" y2="688"/> <rect x="79" y="688" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="90" y1="728" x2="90" y2="790" marker-end="url(#oky)"/> <line x1="90" y1="745" x2="60" y2="745"/> <line x1="60" y1="745" x2="44" y2="733"/> <line x1="38" y1="745" x2="28" y2="745"/> </g> <circle cx="90" cy="745" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="24" y="745"/> <text x="90" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H02</text> <text x="90" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">36 kV Nizip OSB</text> <!-- 1H03 Yardımcı servis --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="310" y1="660" x2="310" y2="712"/> <line x1="310" y1="694" x2="276" y2="694"/> <line x1="276" y1="694" x2="260" y2="706"/> <line x1="254" y1="694" x2="244" y2="694"/> <circle cx="310" cy="726" r="14"/> <circle cx="310" cy="748" r="14"/> <line x1="310" y1="762" x2="310" y2="790" marker-end="url(#oky)"/> </g> <circle cx="310" cy="694" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="240" y="694"/> <text x="310" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H03</text> <text x="310" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">Yardımcı servis</text> <g id="akis" fill="none" stroke-linecap="round"> <path d="M64 44 H336" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 44 V392" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 468 V660" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H90 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H310 V712" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M310 762 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> </g><g id="nabiz" fill="none"> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="726" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="748" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> </g> </svg>`;
+function schemaCard() {
+  return `<div class="g sema ${UI.semaOpen ? 'acik' : ''}" id="semaKart"><div class="row click" style="padding:14px" data-act="sema"><div class="grow"><div style="font-weight:500">Tek hat şeması</div><div class="m sm" id="semaAlt">${UI.semaOpen ? 'Kapatmak için dokun' : 'Dokun, aşağı açılsın'}</div></div><span class="m semaok">${ico('down')}</span></div>
+  <div class="govde"><div class="ic"><div class="alan" id="semaAlan">${SEMA_SVG}</div></div></div></div>`;
+}
+const SZ = { s: 1, x: 0, y: 0, min: 1 };
+function semaFit() {
+  const a = $('#semaAlan'), g = $('#sema'); if (!a || !g) return;
+  const w = a.clientWidth, h = a.clientHeight; if (!w) return;
+  g.style.width = w + 'px'; SZ.min = Math.min(1, h / (w * 860 / 400)); SZ.s = SZ.min; SZ.x = 0; SZ.y = 0; semaClamp(); semaApply();
+}
+function semaClamp() {
+  const a = $('#semaAlan'); if (!a) return;
+  const w = a.clientWidth, h = a.clientHeight, sw = w * SZ.s, sh = w * 860 / 400 * SZ.s;
+  SZ.x = sw <= w ? (w - sw) / 2 : Math.min(0, Math.max(w - sw, SZ.x));
+  SZ.y = sh <= h ? (h - sh) / 2 : Math.min(0, Math.max(h - sh, SZ.y));
+}
+function semaApply() { const g = $('#sema'); if (g) g.style.transform = `translate(${SZ.x}px,${SZ.y}px) scale(${SZ.s})`; }
+function semaZoom(n, cx, cy) { n = Math.max(SZ.min, Math.min(SZ.min * 5, n)); SZ.x = cx - (cx - SZ.x) * n / SZ.s; SZ.y = cy - (cy - SZ.y) * n / SZ.s; SZ.s = n; semaClamp(); semaApply(); }
+function semaBind() {
+  const a = $('#semaAlan'), g = $('#sema'); if (!a || !g) return;
+  const w = a.clientWidth; if (!w) return;
+  g.style.width = w + 'px';
+  if (!SZ.ready) { SZ.ready = true; semaFit(); } else { semaClamp(); semaApply(); }
+  const pts = new Map(); let pinch = null, lastTap = 0;
+  const rel = e => { const r = a.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  a.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = null;
+    if (pts.size === 1) { const t = Date.now(); if (t - lastTap < 300) { const [x, y] = rel(e); semaZoom(SZ.s > SZ.min * 1.5 ? SZ.min : SZ.min * 2.5, x, y); } lastTap = t; }
+    if (pts.size === 2 || SZ.s > SZ.min * 1.01) a.setPointerCapture(e.pointerId);
+  });
+  a.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const o = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1 && SZ.s > SZ.min * 1.01) { SZ.x += e.clientX - o[0]; SZ.y += e.clientY - o[1]; semaClamp(); semaApply(); }
+    if (pts.size === 2) {
+      const [p, q] = [...pts.values()], r = a.getBoundingClientRect();
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]), mx = (p[0] + q[0]) / 2 - r.left, my = (p[1] + q[1]) / 2 - r.top;
+      if (pinch) { semaZoom(SZ.s * d / pinch.d, mx, my); SZ.x += mx - pinch.mx; SZ.y += my - pinch.my; semaClamp(); semaApply(); }
+      pinch = { d, mx, my };
+    }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => a.addEventListener(n, e => { pts.delete(e.pointerId); pinch = null; }));
+  a.addEventListener('wheel', e => { if (!e.ctrlKey && SZ.s <= SZ.min * 1.01 && e.deltaY > 0) return; e.preventDefault(); const [x, y] = rel(e); semaZoom(SZ.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); }, { passive: false });
 }
 function dutyCard() {
   const d = onDuty();
@@ -348,8 +396,14 @@ function shiftView() {
   <div class="g" style="padding:12px 14px"><div class="row click" data-act="mtoggle"><span class="grow" style="font-weight:500">Aylık çizelge</span><span class="m">${ico(UI.monthOpen ? 'up' : 'down')}</span></div>
   ${UI.monthOpen ? `<div class="row" style="margin:10px 0"><button class="iconbtn" data-act="mprev">${ico('left')}</button><span class="grow" style="text-align:center;font-weight:500">${AYLAR[M - 1]} ${Y}</span><button class="iconbtn" data-act="mnext">${ico('right')}</button></div>
   ${m ? monthTable(m, Y, M, today) : `<div class="empty">Bu ay için çizelge yok.</div>`}
-  <div class="m xs" style="margin-top:8px">1: 00-08 · 2: 08-16 · 3: 16-24 · 4: yedek 08-16 · 1/3: 20-08 · 3/1: 16-04 · 2/3: 08-20 · 3/2: 12-24 · 1/2: 00-12 · 2/1: 04-16</div>` : ''}</div>
+  ` : ''}</div>
+  ${codeStrip()}
   </div>`;
+}
+/** Kodların açıklaması: tek satır, parmakla yatay kaydırılır, kaydırma çubuğu yok. */
+function codeStrip() {
+  const codes = ['1', '2', '3', '4', '1/2', '3/2', '2/3', '1/3', '3/1', '2/1', 'H', 'Sİ', 'R'];
+  return `<div class="g" style="padding:12px 14px"><div class="cap">Kodlar</div><div class="strip">${codes.map(k => `<span class="chip sm m">${esc(k)} ${esc(LABELS[k] || '')}</span>`).join('')}</div></div>`;
 }
 function monthTable(m, Y, M, today) {
   const n = new Date(Y, M, 0).getDate(), ti = (today.getFullYear() === Y && today.getMonth() + 1 === M) ? today.getDate() - 1 : -1;
@@ -485,7 +539,7 @@ function groupProblems(ps) {
 function profileView() {
   const p = me(), t = localStorage.getItem('tema') || 'system';
   const roleTag = p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
-  const item = (act, ic, title, sub, color) => `<div class="it click" data-act="${act}"><span class="iconbtn" style="width:38px;height:38px;border-radius:12px;${color ? `color:${color}` : ''}">${ico(ic)}</span><div class="grow"><div style="font-weight:500;${color ? `color:${color}` : ''}">${title}</div>${sub ? `<div class="m sm">${sub}</div>` : ''}</div>${color ? '' : ico('right')}</div>`;
+  const item = (act, ic, title, sub, color, icColor) => `<div class="it click" data-act="${act}"><span class="iconbtn" style="width:38px;height:38px;border-radius:12px;${color || icColor ? `color:${color || icColor}` : ''}">${ico(ic)}</span><div class="grow"><div style="font-weight:500;${color ? `color:${color}` : ''}">${title}</div>${sub ? `<div class="m sm">${sub}</div>` : ''}</div>${color ? '' : ico('right')}</div>`;
   return `<div class="page">${header('Profil')}
   <div class="g col" style="padding:20px;align-items:center;text-align:center">
     <span style="position:relative" class="click" data-act="photo">${avatar(p, 92)}<span style="position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--onBrand);display:flex;align-items:center;justify-content:center;border:3px solid var(--raised)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="${P.cam}"/></svg></span></span>
@@ -493,8 +547,8 @@ function profileView() {
   </div>
   <div class="g list">
     ${item('name', 'user', 'Görünen ad', esc(displayName(p)))}
-    ${item('password', 'lock', 'Şifre değiştir', '')}
-    ${item('theme', 'moon', 'Tema', { system: 'Sistem', dark: 'Koyu', light: 'Açık' }[t])}
+    ${item('password', 'lock', 'Şifre değiştir', '', null, '#A3B3CE')}
+    ${item('theme', 'moon', 'Tema', { system: 'Sistem', dark: 'Koyu', light: 'Açık' }[t], null, '#FFC83D')}
     ${p.foto ? item('photoDel', 'cam', 'Fotoğrafı kaldır', '') : ''}
   </div>
   <div class="g list">${item('logout', 'logout', 'Çıkış yap', '', 'var(--bad)')}</div>
@@ -529,6 +583,13 @@ document.addEventListener('click', async ev => {
     case 'drawer': UI.drawer = !UI.drawer; render(); break;
     case 'go': go(v); break;
     case 'chart': UI.chart = +v; render(); break;
+    case 'sema': {
+      UI.semaOpen = !UI.semaOpen;
+      const k = $('#semaKart'); if (k) k.classList.toggle('acik', UI.semaOpen);
+      const t = $('#semaAlt'); if (t) t.textContent = UI.semaOpen ? 'Kapatmak için dokun' : 'Dokun, aşağı açılsın';
+      if (UI.semaOpen) setTimeout(semaFit, 360);
+      break;
+    }
     case 'sday': UI.shiftDay = +v; render(); break;
     case 'mtoggle': UI.monthOpen = !UI.monthOpen; render(); break;
     case 'mprev': case 'mnext': { const [Y, M] = (UI.shiftMonth || ymStr(new Date())).split('-').map(Number); UI.shiftMonth = ymStr(new Date(Y, M - 1 + (a === 'mnext' ? 1 : -1), 1)); UI.editMonth = null; render(); break; }
