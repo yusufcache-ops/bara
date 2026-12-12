@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.1';
+const VERSION = 'Bara Web 1.2';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -42,9 +42,43 @@ const P = {
   cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', left: 'M15 18l-6-6 6-6', right: 'M9 6l6 6-6 6',
   down: 'M6 9l6 6 6-6', up: 'M18 15l-6-6-6 6', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-3.5-3.5',
+  sun: 'M12 8a4 4 0 1 0 .01 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  cloud: 'M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 18z', rain: 'M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3',
+  snow: 'M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 14zM8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01', fog: 'M4 9h16M6 13h12M4 17h16',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
 };
 const ico = (k, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[k]}"/></svg>`;
+
+// ---------- saat ve hava (Nizip, Open-Meteo: anahtar ve konum izni gerektirmez) ----------
+const WX = { v: null, at: 0 };
+function wxIcon(w) {
+  const c = w.code;
+  if (c <= 1) return w.day ? ['sun', '#FFCF5A'] : ['moon', '#9DBBFF'];
+  if (c === 45 || c === 48) return ['fog', '#A3B3CE'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['snow', '#DCE7FF'];
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) return ['rain', '#8FB2FF'];
+  return ['cloud', '#A3B3CE'];
+}
+function weatherClock() {
+  const now = new Date(), hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  let hava = '';
+  if (WX.v) { const [k, col] = wxIcon(WX.v); hava = `<span class="wpill"><span style="color:${col};display:flex">${ico(k)}</span>${WX.v.temp}°</span>`; }
+  return `<span id="wcHava">${hava}</span><span class="wpill" id="wcSaat">${hhmm}</span>`;
+}
+async function fetchWeather() {
+  if (WX.v && Date.now() - WX.at < 15 * 60e3) return;
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=37.01&longitude=37.79&current=temperature_2m,weather_code,is_day&timezone=auto');
+    const c = (await r.json()).current;
+    WX.v = { temp: Math.round(c.temperature_2m), code: c.weather_code, day: c.is_day === 1 }; WX.at = Date.now();
+    const h = $('#wcHava'); if (h) h.outerHTML = weatherClock().split('<span class="wpill" id="wcSaat">')[0];
+  } catch (_) { /* internet yoksa hava görünmez */ }
+}
+setInterval(() => {
+  const el = $('#wcSaat'); if (el) { const n = new Date(); el.textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); }
+}, 15e3);
+setInterval(fetchWeather, 5 * 60e3);
+fetchWeather();
 
 // ---------- bildirim ----------
 function toast(text, kind = 'info') {
@@ -246,7 +280,7 @@ function render() {
   let body;
   if (!S.loaded) body = `<div class="page"><div class="row m" style="padding:40px 0;justify-content:center"><div class="spin"></div>Bağlanıyor...</div></div>`;
   else body = ({ home: homeView, shift: shiftView, files: filesView, team: teamView, ytbs: ytbsView, profile: profileView }[UI.tab] || homeView)();
-  const topbar = (UI.tab === 'files' && UI.section) ? '' : `<div class="top"><button class="iconbtn" data-act="drawer" aria-label="Menü">${ico('menu', 2)}</button><span style="font-size:18px;font-weight:600">Bara</span></div>`;
+  const topbar = (UI.tab === 'files' && UI.section) ? '' : `<div class="top"><button class="iconbtn" data-act="drawer" aria-label="Menü">${ico('menu', 2)}</button><span style="font-size:18px;font-weight:600">Bara</span>${UI.tab === 'home' ? `<span class="grow"></span>${weatherClock()}` : ''}</div>`;
   const modalKey = UI.modal ? JSON.stringify([UI.modal.type, UI.modal.r, UI.modal.day]) : '';
   app.innerHTML = topbar + body + drawerView() + (UI.modal ? modalView() : '');
   if (modalKey && modalKey === render.lastModal) for (const [id, v] of Object.entries(vals)) { const i = document.getElementById(id); if (i && i.type !== 'file') i.value = v; }
@@ -482,13 +516,10 @@ function ytbsView() {
   const pending = st && st.komut && st.komut_zaman && now - Date.parse(st.komut_zaman) < 6e5 ? st.komut : null;
   const launcherOn = st && st.baslatici_sinyal && now - Date.parse(st.baslatici_sinyal) < 12e4;
   const info = [st?.son_sinyal ? 'Son sinyal ' + clock(Date.parse(st.son_sinyal)) : null, st?.mesaj || null].filter(Boolean).join(' · ');
-  const probs = rows.filter(r => !r.e || r.e.durum !== 'ok');
   const tagOf = e => !e ? tag('Yok', 'bad') : e.durum === 'ok' ? tag('Girildi', 'ok') : e.durum === 'atlandi' ? tag('Atlandı', 'warn') : tag('Hata', 'bad');
   let listHtml;
   if (!rows.length) listHtml = `<div class="empty">Bugün henüz giriş zamanı gelmedi.</div>`;
-  else if (UI.showAll) listHtml = hourGroups(rows, tagOf);
-  else if (!probs.length) listHtml = `<div class="empty">Bugün sorunlu saat yok.</div>`;
-  else listHtml = `<div class="g list">${groupProblems(probs).map(([rs, reason]) => `<div class="it"><div class="grow"><div style="font-weight:500">${rs.length === 1 ? hm(rs[0].t) : hm(rs[rs.length - 1].t) + ' – ' + hm(rs[0].t)}</div><div class="m sm">${esc(reason)}${rs.length > 1 ? ' · ' + rs.length + ' giriş' : ''}</div></div>${tagOf(rs[0].e)}</div>`).join('')}</div>`;
+  else listHtml = hourGroups(rows, tagOf);
   return `<div class="page">
   ${header('YTBS', 'Otomatik değer girişi', `<span class="row" style="gap:6px;padding:6px 10px;border-radius:99px;background:color-mix(in srgb,${look.color} 14%,transparent);color:${look.color};font-size:13px;font-weight:500;margin-bottom:4px"><i class="dot" style="width:8px;height:8px;background:${look.color}"></i>${look.title}</span>`)}
   <div class="g col" style="padding:14px"><div class="row" style="align-items:baseline"><span class="grow" style="font-weight:500">Bugün</span><span class="t" style="font-size:22px;font-weight:600">${ok}</span><span class="m sm">&nbsp;/ ${rows.length} giriş</span></div>
@@ -501,7 +532,7 @@ function ytbsView() {
   <div class="row" style="gap:10px"><button class="btn ${look.start ? 'pri' : ''}" data-act="${look.start ? 'botStart' : 'botStop'}" ${st ? '' : 'disabled'}>${look.start ? 'Başlat' : 'Durdur'}</button><button class="btn" data-act="botTest" ${st ? '' : 'disabled'}>Test</button></div>
   ${info ? `<div class="m sm" style="padding:0 4px">${esc(info)}</div>` : ''}
   ${pending ? `<div class="sm" style="padding:0 4px;color:var(--warn)">${pending === 'test' ? 'Test komutu gönderildi, bot bekleniyor...' : 'Başlatma komutu gönderildi, bot bekleniyor...'}</div>` : (st && !look.alive && !launcherOn ? `<div class="sm" style="padding:0 4px;color:var(--bad)">PC başlatıcısı kapalı, bot telefondan açılamaz</div>` : '')}
-  <div class="row" style="padding:6px 4px 0"><span class="cap grow">${UI.showAll ? 'Bugünkü girişler' : 'Sorunlu saatler'}</span>${rows.length ? `<span class="sm click" style="color:var(--brandText)" data-act="showAll">${UI.showAll ? 'Sorunlular ›' : 'Tümü ›'}</span>` : ''}</div>
+  <div class="row" style="padding:6px 4px 0"><span class="cap grow">Bugünkü girişler</span></div>
   ${listHtml}
   <div class="f xs" style="padding:0 4px">Durdur botu PC'de kapatır. Test: değerleri okur ve kutulara yazar, kaydetmez (+ basmaz).</div>
   </div>`;
