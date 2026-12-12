@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.4';
+const VERSION = 'Bara Web 1.5';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -146,7 +146,7 @@ const S = { people: [], shifts: [], files: [], ytbs: [], manual: [], durum: null
 // Uygulamanın kurucusu: ekipte ve profilde "Kurucu" rozetiyle görünür
 const FOUNDER = 'yusufteke';
 const isFounder = u => (u || '').trim().toLowerCase() === FOUNDER;
-const FOUNDER_TAG = `<span class="tag" style="color:#C49BFF;background:rgba(196,155,255,.15)">Kurucu</span>`;
+const FOUNDER_TAG = `<span class="tag tag-kurucu">Kurucu</span>`;
 const me = () => S.people.find(p => p.uid === sess?.uid) || { uid: sess?.uid, kadi: sess?.username, ad: '', rol: 'uye', foto: 0 };
 const isAdmin = () => me().rol === 'yonetici';
 const myName = () => displayName(me());
