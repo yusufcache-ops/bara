@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.2';
+const VERSION = 'Bara Web 1.3';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -42,6 +42,7 @@ const P = {
   cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8', left: 'M15 18l-6-6 6-6', right: 'M9 6l6 6-6 6',
   down: 'M6 9l6 6 6-6', up: 'M18 15l-6-6-6 6', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-3.5-3.5',
+  bolt: 'M13 2 3 14h9l-1 8 10-12h-9z',
   sun: 'M12 8a4 4 0 1 0 .01 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   cloud: 'M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 18z', rain: 'M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3',
   snow: 'M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 14zM8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01', fog: 'M4 9h16M6 13h12M4 17h16',
@@ -280,7 +281,7 @@ function render() {
   let body;
   if (!S.loaded) body = `<div class="page"><div class="row m" style="padding:40px 0;justify-content:center"><div class="spin"></div>Bağlanıyor...</div></div>`;
   else body = ({ home: homeView, shift: shiftView, files: filesView, team: teamView, ytbs: ytbsView, profile: profileView }[UI.tab] || homeView)();
-  const topbar = (UI.tab === 'files' && UI.section) ? '' : `<div class="top"><button class="iconbtn" data-act="drawer" aria-label="Menü">${ico('menu', 2)}</button><span style="font-size:18px;font-weight:600">Bara</span>${UI.tab === 'home' ? `<span class="grow"></span>${weatherClock()}` : ''}</div>`;
+  const topbar = (UI.tab === 'files' && UI.section) ? '' : `<div class="top"><button class="iconbtn" data-act="drawer" aria-label="Menü">${ico('menu', 2)}</button><span style="font-size:18px;font-weight:600">Bara</span>${UI.tab === 'home' && !homeLayout().hidden.includes('hava') ? `<span class="grow"></span>${weatherClock()}` : ''}</div>`;
   const modalKey = UI.modal ? JSON.stringify([UI.modal.type, UI.modal.r, UI.modal.day]) : '';
   app.innerHTML = topbar + body + drawerView() + (UI.modal ? modalView() : '');
   if (modalKey && modalKey === render.lastModal) for (const [id, v] of Object.entries(vals)) { const i = document.getElementById(id); if (i && i.type !== 'file') i.value = v; }
@@ -319,22 +320,38 @@ function header(title, sub, action = '') {
 }
 
 // ---------- Ana sayfa ----------
+// Ana sayfa kartları: sıra ve gizlenenler (her tarayıcıda ayrı, Profil > Ana sayfa)
+const HOME_DEF = ['vardiya', 'degerler', 'grafik', 'sema', 'hava'];
+const HOME_INFO = { vardiya: ['Şu an vardiyada', 'Vardiyadaki kişi ve kalan süre', 'book', '#5EE0C0'], degerler: ['Değerler', 'Son YG, OG ve yük', 'bolt', '#9DBBFF'],
+  grafik: ['24 saat grafiği', 'Son 24 saatin değerleri', 'chart', '#FF8FA3'], sema: ['Tek hat şeması', 'Aşağı açılan şema', 'bolt', '#FFC83D'], hava: ['Saat ve hava', 'Üst çubuktaki haplar', 'moon', '#A3B3CE'] };
+function homeLayout() {
+  let o = []; let h = [];
+  try { o = JSON.parse(localStorage.getItem('ana_sira') || '[]').filter(k => HOME_DEF.includes(k)); h = JSON.parse(localStorage.getItem('ana_gizli') || '[]'); } catch (_) {}
+  return { order: [...o, ...HOME_DEF.filter(k => !o.includes(k))], hidden: h.filter(k => HOME_DEF.includes(k)) };
+}
+function setHomeLayout(order, hidden) { try { localStorage.setItem('ana_sira', JSON.stringify(order)); localStorage.setItem('ana_gizli', JSON.stringify(hidden)); } catch (_) {} }
 function homeView() {
   const now = new Date(), from = Date.now() - 864e5;
   const ok = S.ytbs.filter(e => e.t >= from && e.durum === 'ok');
   const series = [ok.map(e => e.yg).filter(v => v != null), ok.map(e => e.og).filter(v => v != null), ok.map(e => e.mw).filter(v => v != null)];
   const tiles = [['YG bara', 'kV'], ['OG bara', 'kV'], ['Trafo yükü', 'MW']];
   const data = series[UI.chart], unit = tiles[UI.chart][1];
-  return `<div class="page">
-  ${header('Nizip OSB Mobil TM', `Trafo Merkezi · ${now.getDate()} ${AYLAR[now.getMonth()]} ${GUNLER[now.getDay()]}`)}
-  ${dutyCard()}
-  <div class="row" style="gap:8px">${tiles.map(([n, u], i) => `<div class="g grow" style="padding:10px;border-radius:18px"><div class="m sm ell">${n}</div><div class="row" style="gap:3px;align-items:baseline"><span class="t" style="font-size:21px;font-weight:600">${fmtNum(series[i][series[i].length - 1])}</span><span class="m sm">${u}</span></div></div>`).join('')}</div>
-  <div class="g" style="padding:14px" ><div class="row"><span class="grow" style="font-weight:500">Son 24 saat</span><span class="m sm">${unit}</span></div>
+  const L = homeLayout();
+  const block = {};
+  block.vardiya = dutyCard();
+  block.degerler = `<div class="row" style="gap:8px">${tiles.map(([n, u], i) => `<div class="g grow" style="padding:10px;border-radius:18px"><div class="m sm ell">${n}</div><div class="row" style="gap:3px;align-items:baseline"><span class="t" style="font-size:21px;font-weight:600">${fmtNum(series[i][series[i].length - 1])}</span><span class="m sm">${u}</span></div></div>`).join('')}</div>
+`;
+  block.grafik = `<div class="g" style="padding:14px" ><div class="row"><span class="grow" style="font-weight:500">Son 24 saat</span><span class="m sm">${unit}</span></div>
   <div class="row" style="gap:6px;margin:10px 0">${['YG', 'OG', 'Yük'].map((l, i) => `<div class="chip grow ${UI.chart === i ? 'on' : ''}" style="text-align:center" data-act="chart" data-v="${i}">${l}</div>`).join('')}</div>
   ${lineChart(data)}
   <div class="row f xs" style="margin-top:6px"><span class="grow">24 saat önce</span><span>şimdi</span></div>
   ${data.length ? `<div class="row m sm" style="margin-top:6px"><span class="grow">En düşük ${fmtNum(Math.min(...data))} ${unit}</span><span>En yüksek ${fmtNum(Math.max(...data))} ${unit}</span></div>` : ''}
-  </div>${schemaCard()}</div>`;
+  </div>`;
+  block.sema = schemaCard();
+  const cards = L.order.filter(k => k !== 'hava' && !L.hidden.includes(k)).map(k => block[k]);
+  return `<div class="page">
+  ${header('Nizip OSB Mobil TM', `Trafo Merkezi · ${now.getDate()} ${AYLAR[now.getMonth()]} ${GUNLER[now.getDay()]}`)}
+  ${cards.join('')}${cards.length ? '' : `<div class="m sm">Ana sayfada gösterilecek kart seçilmedi. Profil > Ana sayfa'dan açabilirsin.</div>`}</div>`;
 }
 // Tek hat şeması: dokununca aşağı açılır; iki parmakla yakınlaştır, tek parmakla kaydır, çift dokun sıfırla
 const SEMA_SVG = `<svg id="sema" viewBox="0 0 400 860" fill="none" stroke-linecap="round" stroke-linejoin="round"> <defs> <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8FB2FF"/></marker> <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2BD49A"/></marker> <g id="toprak" stroke="#FFC83D" stroke-width="2"><path d="M0 -8v16M-5 -5v10M-10 -2v4"/></g> </defs> <!-- 170 kV bara --> <text x="200" y="28" text-anchor="middle" fill="#8FB2FF" font-size="13" font-weight="600">170 kV</text> <line x1="60" y1="44" x2="340" y2="44" stroke="#8FB2FF" stroke-width="4" marker-start="url(#okm)" marker-end="url(#okm)"/> <text x="40" y="49" text-anchor="end" fill="#EAF1FF" font-size="12">Belkıs</text> <text x="360" y="49" fill="#EAF1FF" font-size="12">Kilis</text> <circle cx="200" cy="44" r="5" fill="#8FB2FF"/> <g stroke="#8FB2FF" stroke-width="2.5"> <!-- iniş --> <line x1="200" y1="44" x2="200" y2="110"/> <!-- 9700-B topraklama --> <line x1="200" y1="96" x2="160" y2="96"/> <line x1="160" y1="96" x2="138" y2="84"/> <line x1="130" y1="96" x2="112" y2="96"/> <!-- 9707 ayırıcı --> <line x1="200" y1="110" x2="200" y2="128"/> <line x1="200" y1="150" x2="214" y2="124"/> <line x1="200" y1="150" x2="200" y2="210"/> <!-- 9700-A topraklama --> <line x1="200" y1="196" x2="160" y2="196"/> <line x1="160" y1="196" x2="138" y2="184"/> <line x1="130" y1="196" x2="112" y2="196"/> <!-- 9706 kesici --> <line x1="200" y1="210" x2="200" y2="232"/> <rect x="189" y="232" width="22" height="40" rx="4" fill="#14284A"/> <line x1="200" y1="272" x2="200" y2="330"/> <!-- 9700 topraklama --> <line x1="200" y1="312" x2="160" y2="312"/> <line x1="160" y1="312" x2="138" y2="300"/> <line x1="130" y1="312" x2="112" y2="312"/> <!-- 9705 ayırıcı --> <line x1="200" y1="330" x2="200" y2="346"/> <line x1="200" y1="368" x2="214" y2="342"/> <line x1="200" y1="368" x2="200" y2="392"/> </g> <circle cx="200" cy="96" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="196" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="312" r="3.5" fill="#8FB2FF"/> <use href="#toprak" x="108" y="96"/><use href="#toprak" x="108" y="196"/><use href="#toprak" x="108" y="312"/> <text x="150" y="76" text-anchor="end" fill="#A3B3CE" font-size="11">9700-B</text> <text x="224" y="142" fill="#EAF1FF" font-size="12">9707</text> <text x="150" y="176" text-anchor="end" fill="#A3B3CE" font-size="11">9700-A</text> <text x="224" y="256" fill="#EAF1FF" font-size="12">9706</text> <text x="150" y="292" text-anchor="end" fill="#A3B3CE" font-size="11">9700</text> <text x="224" y="360" fill="#EAF1FF" font-size="12">9705</text> <!-- Transformatör A --> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="2.5"/> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="2.5"/> <text x="234" y="408" fill="#EAF1FF" font-size="12" font-weight="600">Transformatör A</text> <text x="234" y="424" fill="#A3B3CE" font-size="11">170/36 kV</text> <text x="234" y="439" fill="#A3B3CE" font-size="11">30/50 MVA</text> <text x="234" y="454" fill="#A3B3CE" font-size="11">EKOS</text> <!-- 36 kV taraf --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="200" y1="468" x2="200" y2="500"/> <rect x="189" y="500" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="200" y1="540" x2="200" y2="590"/> <line x1="200" y1="570" x2="160" y2="570"/> <line x1="160" y1="570" x2="138" y2="558"/> <line x1="130" y1="570" x2="112" y2="570"/> <line x1="200" y1="590" x2="200" y2="604"/> <line x1="200" y1="626" x2="214" y2="600"/> <line x1="200" y1="626" x2="200" y2="660"/> </g> <circle cx="200" cy="570" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="108" y="570"/> <text x="224" y="524" fill="#EAF1FF" font-size="12">1H01</text> <text x="224" y="539" fill="#A3B3CE" font-size="11">36 kV TR-A giriş</text> <!-- 36 kV bara --> <line x1="80" y1="660" x2="320" y2="660" stroke="#2BD49A" stroke-width="4"/> <circle cx="200" cy="660" r="5" fill="#2BD49A"/> <text x="236" y="652" fill="#2BD49A" font-size="13" font-weight="600">36 kV</text> <!-- 1H02 Nizip OSB --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="90" y1="660" x2="90" y2="688"/> <rect x="79" y="688" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="90" y1="728" x2="90" y2="790" marker-end="url(#oky)"/> <line x1="90" y1="745" x2="60" y2="745"/> <line x1="60" y1="745" x2="44" y2="733"/> <line x1="38" y1="745" x2="28" y2="745"/> </g> <circle cx="90" cy="745" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="24" y="745"/> <text x="90" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H02</text> <text x="90" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">36 kV Nizip OSB</text> <!-- 1H03 Yardımcı servis --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="310" y1="660" x2="310" y2="712"/> <line x1="310" y1="694" x2="276" y2="694"/> <line x1="276" y1="694" x2="260" y2="706"/> <line x1="254" y1="694" x2="244" y2="694"/> <circle cx="310" cy="726" r="14"/> <circle cx="310" cy="748" r="14"/> <line x1="310" y1="762" x2="310" y2="790" marker-end="url(#oky)"/> </g> <circle cx="310" cy="694" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="240" y="694"/> <text x="310" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H03</text> <text x="310" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">Yardımcı servis</text> <g id="akis" fill="none" stroke-linecap="round"> <path d="M64 44 H336" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 44 V392" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 468 V660" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H90 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H310 V712" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M310 762 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> </g><g id="nabiz" fill="none"> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="726" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="748" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> </g> </svg>`;
@@ -580,6 +597,7 @@ function profileView() {
     ${item('name', 'user', 'Görünen ad', esc(displayName(p)))}
     ${item('password', 'lock', 'Şifre değiştir', '', null, '#A3B3CE')}
     ${item('theme', 'moon', 'Tema', { system: 'Sistem', dark: 'Koyu', light: 'Açık' }[t], null, '#FFC83D')}
+    ${item('homeLayout', 'home', 'Ana sayfa', '', null, '#7FB0FF')}
     ${p.foto ? item('photoDel', 'cam', 'Fotoğrafı kaldır', '') : ''}
   </div>
   <div class="g list">${item('logout', 'logout', 'Çıkış yap', '', 'var(--bad)')}</div>
@@ -595,6 +613,14 @@ function modalView() {
   if (m.type === 'name') inner = `<h3>Görünen ad</h3><div class="m sm">Yüklediğin dosyalarda bu ad görünür.</div><input class="inp" id="mName" maxlength="40" value="${esc(displayName(me()))}"><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveName">Kaydet</button></div>`;
   if (m.type === 'password') inner = `<h3>Şifre değiştir</h3><div class="field"><label>Mevcut şifre</label><input class="inp" id="pw0" type="password"></div><div class="field"><label>Yeni şifre</label><input class="inp" id="pw1" type="password"></div><div class="field"><label>Yeni şifre (tekrar)</label><input class="inp" id="pw2" type="password"></div><div id="pwErr" class="sm" style="color:var(--bad)"></div><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="savePw">Değiştir</button></div>`;
   if (m.type === 'theme') inner = `<h3>Tema</h3>${[['system', 'Sistem'], ['dark', 'Koyu'], ['light', 'Açık']].map(([k, l]) => `<div class="chip ${(localStorage.getItem('tema') || 'system') === k ? 'on' : ''}" style="text-align:center" data-act="setTheme" data-v="${k}">${l}</div>`).join('')}`;
+  if (m.type === 'home') {
+    const L = homeLayout();
+    inner = `<h3>Ana sayfa</h3><div class="m sm">Görmek istediklerini aç, sırayı oklarla değiştir.</div>${L.order.map((k, i) => { const [ad, alt, ic, col] = HOME_INFO[k], on = !L.hidden.includes(k);
+      return `<div class="row hl-it" style="gap:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="hl-ok" data-act="homeMove" data-v="${i}:-1" ${i ? '' : 'disabled'}>▲</button><button class="hl-ok" data-act="homeMove" data-v="${i}:1" ${i < L.order.length - 1 ? '' : 'disabled'}>▼</button></div>
+      <span class="hl-ic" style="background:${col}24;color:${col};opacity:${on ? 1 : .4}">${ico(ic)}</span><div class="grow" style="opacity:${on ? 1 : .45}"><div style="font-size:14px">${ad}</div><div class="m xs">${alt}</div></div>
+      <span class="hl-sw ${on ? 'on' : ''}" data-act="homeToggle" data-v="${k}"></span></div>`; }).join('')}
+      <div class="row"><button class="btn" data-act="homeReset">Varsayılana dön</button><button class="btn pri" data-act="mclose">Tamam</button></div>`;
+  }
   if (m.type === 'manual') { const l = S.manual[0]; inner = `<h3>Kademe ve yağ sıcaklığı</h3><div class="m sm">Bot bundan sonraki saatlik satırlara bu değerleri yazar. Günde bir kez girmen yeterli.</div><div class="field"><label>Kademe</label><input class="inp" id="mk" inputmode="numeric" value="${l?.kademe ?? ''}"></div><div class="field"><label>Yağ sıcaklığı (°C)</label><input class="inp" id="my" inputmode="decimal" value="${l ? fmtNum(l.yag) : ''}"></div><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveManual">Kaydet</button></div>`; }
   if (m.type === 'code') inner = `<h3>${esc(m.name)} · ${m.day + 1}. gün</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${ALL_CODES.map(c => `<div class="chip" style="text-align:center;padding:8px 4px" data-act="setCode" data-v="${esc(c)}">${c || 'Boş'}</div>`).join('')}</div><div class="m xs">${esc(LABELS[norm(m.cur)] || '')}</div>`;
   if (m.type === 'addrow') inner = `<h3>Kişi ekle</h3><input class="inp" id="newRow" placeholder="Ad Soyad"><div class="row"><button class="btn" data-act="mclose">Vazgeç</button><button class="btn pri" data-act="saveRow">Ekle</button></div>`;
@@ -689,6 +715,10 @@ document.addEventListener('click', async ev => {
     case 'password': UI.modal = { type: 'password' }; render(); break;
     case 'savePw': await changePassword(); break;
     case 'theme': UI.modal = { type: 'theme' }; render(); break;
+    case 'homeLayout': UI.modal = { type: 'home' }; render(); break;
+    case 'homeToggle': { const L = homeLayout(); setHomeLayout(L.order, L.hidden.includes(v) ? L.hidden.filter(k => k !== v) : [...L.hidden, v]); render(); break; }
+    case 'homeMove': { const L = homeLayout(); const [i, d] = v.split(':').map(Number), j = i + d; if (j >= 0 && j < L.order.length) { [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; setHomeLayout(L.order, L.hidden); } render(); break; }
+    case 'homeReset': setHomeLayout(HOME_DEF, []); render(); break;
     case 'setTheme': localStorage.setItem('tema', v); applyTheme(); UI.modal = null; render(); break;
     case 'photo': pickPhoto(); break;
     case 'photoDel': confirmBox('Fotoğrafı kaldır', 'Profil fotoğrafın kaldırılsın mı?', 'Kaldır', async () => { const p = me(); if (await tryDo(() => api('PATCH', `/rest/v1/kullanicilar?uid=eq.${sess.uid}`, { foto: 0 }, 'return=minimal'), 'Fotoğraf kaldırıldı')) { storageDel('avatarlar', [`${sess.uid}/foto-${p.foto}.jpg`]); reload('kullanicilar'); } }, true); break;
