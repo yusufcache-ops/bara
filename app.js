@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.5';
+const VERSION = 'Bara Web 1.6';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -63,7 +63,7 @@ function wxIcon(w) {
 function weatherClock() {
   const now = new Date(), hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hava = '';
-  if (WX.v) { const [k, col] = wxIcon(WX.v); hava = `<span class="wpill"><span style="color:${col};display:flex">${ico(k)}</span>${WX.v.temp}°</span>`; }
+  if (WX.v) { const [k, col] = wxIcon(WX.v); hava = `<span class="wpill"><span style="color:${acc(col)};display:flex">${ico(k)}</span>${WX.v.temp}°</span>`; }
   return `<span id="wcHava">${hava}</span><span class="wpill" id="wcSaat">${hhmm}</span>`;
 }
 async function fetchWeather() {
@@ -258,6 +258,10 @@ const range = d => { const f = t => { const x = new Date(t); return pad(x.getHou
 
 // ---------- uygulama durumu ----------
 const UI = { tab: sessionStorage.getItem('tab') || 'home', drawer: false, section: null, search: '', modal: null, chart: 2, menuFile: null, shiftDay: 0, shiftMonth: null, monthOpen: false, showAll: false };
+// Açık temada pastel ikon renklerinin okunur koyu karşılıkları
+const LIGHT_ACC = { '#7FB0FF': '#2F6BD9', '#9DBBFF': '#2F6BD9', '#8FB2FF': '#2F6BD9', '#5EE0C0': '#0E8F72', '#2BD49A': '#0E7A55', '#FFC83D': '#B07A00', '#FFCF5A': '#B07A00',
+  '#C49BFF': '#6D3FD9', '#FF8FA3': '#C8364F', '#A9B8D4': '#55688A', '#A3B3CE': '#55688A', '#DCE7FF': '#55688A' };
+const acc = col => document.documentElement.classList.contains('light') ? (LIGHT_ACC[col] || col) : col;
 const TAB_COLORS = { home: '#7FB0FF', shift: '#5EE0C0', files: '#FFC83D', team: '#C49BFF', ytbs: '#FF8FA3', profile: '#A9B8D4' };
 const TABS = [['home', 'Ana sayfa', 'home'], ['shift', 'Vardiya', 'book'], ['files', 'Dosyalar', 'folder'], ['team', 'Ekip', 'users'], ['ytbs', 'YTBS', 'chart'], ['profile', 'Profil', 'user']];
 const SECTIONS = [['vardiya', 'Vardiya', 'Vardiya çizelgeleri'], ['degerler', 'Değerler', 'Değer kağıtları'], ['aylik', 'Aylık faaliyet', 'Aylık raporlar'], ['diger', 'Diğer', 'Diğer dosyalar']];
@@ -314,7 +318,7 @@ function drawerView() {
   return `<div class="scrim ${UI.drawer ? 'on' : ''}" data-act="drawer"></div>
   <nav class="drawer ${UI.drawer ? 'on' : ''}">
     <div class="row" style="padding:8px;gap:12px;margin-bottom:6px">${avatar(p, 48)}<div class="grow"><div style="font-size:16px;font-weight:500">Bara</div><div class="m sm ell">${esc(sess.username)}</div></div></div>
-    ${TABS.map(([k, l, ic]) => `<div class="nav ${UI.tab === k ? 'on' : ''}" data-act="go" data-v="${k}"><span class="ic" style="${UI.tab === k ? '' : 'color:' + TAB_COLORS[k]}">${ico(ic)}</span><div class="grow"><div style="font-weight:500">${l}</div><div class="m sm ell">${esc(sub[k])}</div></div></div>`).join('')}
+    ${TABS.map(([k, l, ic]) => `<div class="nav ${UI.tab === k ? 'on' : ''}" data-act="go" data-v="${k}"><span class="ic" style="${UI.tab === k ? '' : 'color:' + acc(TAB_COLORS[k])}">${ico(ic)}</span><div class="grow"><div style="font-weight:500">${l}</div><div class="m sm ell">${esc(sub[k])}</div></div></div>`).join('')}
     <div style="margin-top:auto;padding:0 12px" class="f xs">${VERSION} · Nizip OSB Mobil TM</div>
   </nav>`;
 }
@@ -591,7 +595,7 @@ function groupProblems(ps) {
 function profileView() {
   const p = me(), t = localStorage.getItem('tema') || 'system';
   const roleTag = isFounder(p.kadi || sess.username) ? FOUNDER_TAG : p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
-  const item = (act, ic, title, sub, color, icColor) => `<div class="it click" data-act="${act}"><span class="iconbtn" style="width:38px;height:38px;border-radius:12px;${color || icColor ? `color:${color || icColor}` : ''}">${ico(ic)}</span><div class="grow"><div style="font-weight:500;${color ? `color:${color}` : ''}">${title}</div>${sub ? `<div class="m sm">${sub}</div>` : ''}</div>${color ? '' : ico('right')}</div>`;
+  const item = (act, ic, title, sub, color, icColor) => `<div class="it click" data-act="${act}"><span class="iconbtn" style="width:38px;height:38px;border-radius:12px;${color || icColor ? `color:${color || acc(icColor)}` : ''}">${ico(ic)}</span><div class="grow"><div style="font-weight:500;${color ? `color:${color}` : ''}">${title}</div>${sub ? `<div class="m sm">${sub}</div>` : ''}</div>${color ? '' : ico('right')}</div>`;
   return `<div class="page">${header('Profil')}
   <div class="g col" style="padding:20px;align-items:center;text-align:center">
     <span style="position:relative" class="click" data-act="photo">${avatar(p, 92)}<span style="position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--onBrand);display:flex;align-items:center;justify-content:center;border:3px solid var(--raised)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="${P.cam}"/></svg></span></span>
@@ -621,7 +625,7 @@ function modalView() {
     const L = homeLayout();
     inner = `<h3>Ana sayfa</h3><div class="m sm">Görmek istediklerini aç, sırayı oklarla değiştir.</div>${L.order.map((k, i) => { const [ad, alt, ic, col] = HOME_INFO[k], on = !L.hidden.includes(k);
       return `<div class="row hl-it" style="gap:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="hl-ok" data-act="homeMove" data-v="${i}:-1" ${i ? '' : 'disabled'}>▲</button><button class="hl-ok" data-act="homeMove" data-v="${i}:1" ${i < L.order.length - 1 ? '' : 'disabled'}>▼</button></div>
-      <span class="hl-ic" style="background:${col}24;color:${col};opacity:${on ? 1 : .4}">${ico(ic)}</span><div class="grow" style="opacity:${on ? 1 : .45}"><div style="font-size:14px">${ad}</div><div class="m xs">${alt}</div></div>
+      <span class="hl-ic" style="background:${acc(col)}24;color:${acc(col)};opacity:${on ? 1 : .4}">${ico(ic)}</span><div class="grow" style="opacity:${on ? 1 : .45}"><div style="font-size:14px">${ad}</div><div class="m xs">${alt}</div></div>
       <span class="hl-sw ${on ? 'on' : ''}" data-act="homeToggle" data-v="${k}"></span></div>`; }).join('')}
       <div class="row"><button class="btn" data-act="homeReset">Varsayılana dön</button><button class="btn pri" data-act="mclose">Tamam</button></div>`;
   }
