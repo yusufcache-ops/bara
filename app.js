@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.3';
+const VERSION = 'Bara Web 1.4';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -143,6 +143,10 @@ async function tryDo(fn, okMsg) {
 
 // ---------- veri ----------
 const S = { people: [], shifts: [], files: [], ytbs: [], manual: [], durum: null, online: new Set(), photos: {}, loaded: false };
+// Uygulamanın kurucusu: ekipte ve profilde "Kurucu" rozetiyle görünür
+const FOUNDER = 'yusufteke';
+const isFounder = u => (u || '').trim().toLowerCase() === FOUNDER;
+const FOUNDER_TAG = `<span class="tag" style="color:#C49BFF;background:rgba(196,155,255,.15)">Kurucu</span>`;
 const me = () => S.people.find(p => p.uid === sess?.uid) || { uid: sess?.uid, kadi: sess?.username, ad: '', rol: 'uye', foto: 0 };
 const isAdmin = () => me().rol === 'yonetici';
 const myName = () => displayName(me());
@@ -497,7 +501,7 @@ function teamView() {
   const name = displayName;
   const on = S.people.filter(p => online.has(p.uid)).sort((a, b) => name(a).localeCompare(name(b), 'tr'));
   const off = S.people.filter(p => !online.has(p.uid)).sort((a, b) => (b.son_gorulme || 0) - (a.son_gorulme || 0));
-  const roleTag = p => p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
+  const roleTag = p => isFounder(p.kadi) ? FOUNDER_TAG : p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
   const row = (p, isOn) => `<div class="it"><span style="position:relative">${avatar(p, 44)}${isOn ? `<i style="position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--raised)"></i>` : ''}</span>
   <div class="grow"><div class="ell" style="font-weight:500">${esc(name(p))}${p.uid === sess.uid ? ' <span class="m sm">(sen)</span>' : ''}</div><div class="sm ${isOn ? '' : 'm'}" style="${isOn ? 'color:var(--ok)' : ''}">${isOn ? 'Şu an aktif' + (duty(p) ? ' · vardiyada' : '') : lastSeen(p.son_gorulme)}</div></div>${roleTag(p)}</div>`;
   return `<div class="page">${header('Ekip', on.length + ' kişi çevrimiçi')}
@@ -586,7 +590,7 @@ function groupProblems(ps) {
 // ---------- Profil ----------
 function profileView() {
   const p = me(), t = localStorage.getItem('tema') || 'system';
-  const roleTag = p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
+  const roleTag = isFounder(p.kadi || sess.username) ? FOUNDER_TAG : p.rol === 'yonetici' ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yönetici</span>` : `<span class="tag" style="color:var(--brandText);background:color-mix(in srgb,var(--brand) 15%,transparent)">Üye</span>`;
   const item = (act, ic, title, sub, color, icColor) => `<div class="it click" data-act="${act}"><span class="iconbtn" style="width:38px;height:38px;border-radius:12px;${color || icColor ? `color:${color || icColor}` : ''}">${ico(ic)}</span><div class="grow"><div style="font-weight:500;${color ? `color:${color}` : ''}">${title}</div>${sub ? `<div class="m sm">${sub}</div>` : ''}</div>${color ? '' : ico('right')}</div>`;
   return `<div class="page">${header('Profil')}
   <div class="g col" style="padding:20px;align-items:center;text-align:center">
