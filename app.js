@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.5';
+const VERSION = 'Bara Web 2.6';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -498,7 +498,7 @@ function rangeCard() {
   if (!st) { RC = null; return `<div class="g rc" style="padding:12px">${head}<div class="m sm" style="height:110px;display:flex;align-items:center;justify-content:center">Bu aralıkta veri yok</div></div>`; }
   const tt = t => sp.d === 1 ? `${p2(new Date(t).getHours())}:${p2(new Date(t).getMinutes())}` : stampT(t);
   const vs = sp.d === 1 ? 'önceki 24 saate göre' : `önceki ${sp.d} güne göre`;
-  const chg = (a, b) => { if (b == null || !b) return ''; const p = (a - b) / b * 100; return `<div class="rc-n" title="${vs}" style="color:var(--${p >= 0 ? 'ok' : 'bad'})">${p >= 0 ? '▲' : '▼'} %${nf(Math.abs(p), 0)}</div>`; };
+  const chg = (a, b) => { if (b == null || !b) return ''; const p = (a - b) / Math.abs(b) * 100; return `<div class="rc-n" title="${vs}" style="color:var(--${p >= 0 ? 'ok' : 'bad'})">${p >= 0 ? '▲' : '▼'} %${nf(Math.abs(p), 0)}</div>`; };
   const kpi = (l, v, u, extra) => `<div><div class="rc-n f">${l}</div><div class="rc-v">${v}<small> ${u}</small></div>${extra}</div>`;
   let k1;
   if (st.energy != null) { const g = st.energy >= 1000; k1 = kpi('Enerji', nf(g ? st.energy / 1000 : st.energy, g ? 2 : 0), g ? 'GWh' : 'MWh', chg(st.energy, st.prevEnergy)); }
