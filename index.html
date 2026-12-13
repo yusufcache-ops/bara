@@ -45,7 +45,7 @@ button{font:inherit;color:inherit}
 .page{padding:8px 16px calc(28px + var(--safeB));display:flex;flex-direction:column;gap:12px}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safeT)) 16px 8px}
 .top::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(var(--bg) 60%,transparent);pointer-events:none}
-.wxon .top::before{-webkit-mask-image:radial-gradient(240px 170px at calc(100% - 30px) 12px,transparent 35%,#000 85%);mask-image:radial-gradient(240px 170px at calc(100% - 30px) 12px,transparent 35%,#000 85%)}
+.wxon .top::before{-webkit-mask-image:radial-gradient(220px 150px at calc(100% - 52px) 32px,transparent 40%,#000 85%);mask-image:radial-gradient(220px 150px at calc(100% - 52px) 32px,transparent 40%,#000 85%)}
 .iconbtn{width:44px;height:44px;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--glass);cursor:pointer;flex:none}
 .iconbtn svg{width:22px;height:22px}
 .it>svg,.row>svg{width:20px;height:20px;flex:none;color:var(--muted)}
@@ -125,6 +125,9 @@ button{font:inherit;color:inherit}
 .sema .alan{position:relative;height:440px;margin:0 10px 10px;border-radius:14px;background:#091527;overflow:hidden;touch-action:pan-y}
 .sema .alan svg{position:absolute;left:0;top:0;height:auto;transform-origin:0 0}
 .wpill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:14px;background:var(--glass, rgba(255,255,255,.07));border:1px solid var(--line, rgba(255,255,255,.1));font-size:14px;margin-left:8px}
+/* Hava efekti saat hapının arkasındayken yazı okunsun: hap daha koyu/opak cam */
+.wxon #wcSaat{background:rgba(8,16,34,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.light.wxon #wcSaat,.light .wxon #wcSaat{background:rgba(255,255,255,.72)}
 .wpill svg{width:18px;height:18px}
 #wcHava:empty{display:none}
 .hl-it{padding:8px;border-radius:14px;background:var(--glass)}

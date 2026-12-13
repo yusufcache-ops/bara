@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.7';
+const VERSION = 'Bara Web 2.8';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -1081,7 +1081,10 @@ function wxHava() {
 function boyut() { W = innerWidth; H = innerHeight; for (const c of [A, O]) { c.width = W * devicePixelRatio; c.height = H * devicePixelRatio; c.getContext('2d').setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); } }
 const R = Math.random;
 // Efekt yalnız sağ üst köşede (hava ve saat haplarının arkasında) çizilir ve aşağı-sola doğru söner
-const OX = () => { const el = document.getElementById('app'); return (el ? Math.min(W, el.getBoundingClientRect().right) : W) - 30; }, OY = () => 12;
+// Merkez: saat hapının ortası (bulunamazsa sağ üst köşeye yakın tahmini yer)
+const pill = () => { const el = document.getElementById('wcSaat'); const r = el && el.getBoundingClientRect(); return r && r.width ? r : null; };
+const OX = () => { const r = pill(); if (r) return r.left + r.width / 2; const el = document.getElementById('app'); return (el ? Math.min(W, el.getBoundingClientRect().right) : W) - 50; },
+  OY = () => { const r = pill(); return r ? r.top + r.height / 2 : 30; };
 function kur() { const h = (hava_ || '').split(':')[0]; P = []; const n = { gunes: 12, gece: 40, bulut: 0, kapali: 0, yagmur: 60, kar: 40, sis: 0, firtina: 75 }[h] || 0; const ox = OX();
   for (let i = 0; i < n; i++) P.push({ x: ox - 260 + R() * 290, y: R() * 330, z: R(), a: R() * 6.28, s: R() }); P.sort((p, q) => p.z - q.z); }
 function isik(cx, cy, r, renk, al) { const g = a.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${renk},${al})`); g.addColorStop(.45, `rgba(${renk},${al * .35})`); g.addColorStop(1, `rgba(${renk},0)`); a.fillStyle = g; a.fillRect(0, 0, W, H); }
@@ -1104,25 +1107,25 @@ function kare(now) { const h = (hava_ || '').split(':')[0]; const dt = Math.min(
   const ox = OX(), oy = OY(), gun = !WX.v || WX.v.day;
   // Gün doğumu / batımı: olaydan 30 dk önce ve sonra köşede turuncu-pembe ışık
   if (WX.v) { const nw = Date.now(), tw = Math.max(0, ...[WX.v.sunrise, WX.v.sunset].filter(x => x > 0).map(x => Math.min(1, Math.max(0, 1 - Math.abs(nw - x) / 18e5)))); if (tw > 0) { isik(ox, oy, 280, '255,127,160', .3 * tw); isik(ox, oy, 180, '255,154,91', .35 * tw); } }
-  if (h === 'gunes') { isik(ox + 10, oy - 6, 260, '255,196,92', LT ? .55 : .42);
-    a.save(); a.filter = 'blur(4px)'; a.translate(ox + 10, oy - 6); a.rotate(t / 14000); for (let i = 0; i < 9; i++) { a.rotate(Math.PI * 2 / 9); const L = 150 + 20 * Math.sin(t / 1800 + i * 1.7); const g = a.createLinearGradient(0, 0, 0, L); g.addColorStop(0, `rgba(255,${LT ? '200,110' : '226,150'},${LT ? .3 : .22})`); g.addColorStop(1, 'rgba(255,226,150,0)'); a.fillStyle = g; a.beginPath(); a.moveTo(-9, 30); a.lineTo(9, 30); a.lineTo(2, L); a.lineTo(-2, L); a.fill(); } a.restore(); a.filter = 'none';
-    kure(ox + 10, oy - 6, 30, '#FFF4CC', '#FFC23B', '#EE8A1E');
+  if (h === 'gunes') { isik(ox, oy, 260, '255,196,92', LT ? .55 : .42);
+    a.save(); a.filter = 'blur(4px)'; a.translate(ox, oy); a.rotate(t / 14000); for (let i = 0; i < 9; i++) { a.rotate(Math.PI * 2 / 9); const L = 150 + 20 * Math.sin(t / 1800 + i * 1.7); const g = a.createLinearGradient(0, 0, 0, L); g.addColorStop(0, `rgba(255,${LT ? '200,110' : '226,150'},${LT ? .3 : .22})`); g.addColorStop(1, 'rgba(255,226,150,0)'); a.fillStyle = g; a.beginPath(); a.moveTo(-9, 30); a.lineTo(9, 30); a.lineTo(2, L); a.lineTo(-2, L); a.fill(); } a.restore(); a.filter = 'none';
+    kure(ox, oy, 30, '#FFF4CC', '#FFC23B', '#EE8A1E');
     for (const p of P) { p.y -= dt * .006 * (.5 + p.z); p.x += Math.sin(t / 1600 + p.a) * .12; if (p.y < 0) p.y = 330; const al = (.15 + .45 * p.z) * Math.abs(Math.sin(t / 900 + p.a)); a.fillStyle = `rgba(${LT ? '224,163,58' : '255,236,190'},${al})`; a.beginPath(); a.arc(p.x, p.y, .5 + p.z * 1.3, 0, 7); a.fill(); } }
   if (h === 'bulut') {
-    if (gun) { isik(ox + 20, oy - 14, 220, '255,196,92', .32); kure(ox + 24, oy - 16, 24, '#FFF4CC', '#FFC23B', '#EE8A1E'); }
-    else { isik(ox + 20, oy - 14, 200, LT ? '120,140,190' : '170,195,255', .2); ay(ox + 24, oy - 16, 20); }
-    bulut(ox + 6 + Math.sin(t / 5200) * 5, oy - 8, .55, LT ? ['rgba(255,255,255,.95)', 'rgba(170,184,206,.9)'] : ['rgba(250,252,255,.9)', 'rgba(150,168,198,.85)'], .9); }
+    if (gun) { isik(ox + 18, oy - 12, 220, '255,196,92', .32); kure(ox + 18, oy - 12, 24, '#FFF4CC', '#FFC23B', '#EE8A1E'); }
+    else { isik(ox + 18, oy - 12, 200, LT ? '120,140,190' : '170,195,255', .2); ay(ox + 18, oy - 12, 20); }
+    bulut(ox + Math.sin(t / 5200) * 4, oy + 2, .55, LT ? ['rgba(255,255,255,.95)', 'rgba(170,184,206,.9)'] : ['rgba(250,252,255,.9)', 'rgba(150,168,198,.85)'], .9); }
   if (h === 'gece') { isik(ox, oy, 220, LT ? '120,140,190' : '170,195,255', .22);
     for (const p of P) { const al = (.2 + .8 * Math.abs(Math.sin(t / (700 + p.s * 1200) + p.a))) * (.3 + .7 * p.z); a.fillStyle = `rgba(${LT ? '90,110,158' : '230,238,255'},${al})`; a.beginPath(); a.arc(p.x, p.y * .9, .4 + p.z * 1.2, 0, 7); a.fill(); }
     const kp = (t % 7000) / 1000; if (kp < 1.1) { const k = kp / 1.1, sx = ox - 20 - k * 150, sy = oy + 6 + k * 70, L = 46 * (1 - Math.abs(k - .5) * 1.2), al = Math.sin(k * Math.PI); const g = a.createLinearGradient(sx, sy, sx + L, sy - L * .47); g.addColorStop(0, `rgba(${LT ? '90,110,158' : '255,255,255'},${.85 * al})`); g.addColorStop(1, 'rgba(255,255,255,0)'); a.strokeStyle = g; a.lineWidth = 1.6; a.lineCap = 'round'; a.beginPath(); a.moveTo(sx, sy); a.lineTo(sx + L, sy - L * .47); a.stroke(); }
-    ay(ox + 4, oy, 24); }
+    ay(ox, oy, 24); }
   if (['kapali', 'yagmur', 'kar', 'firtina'].includes(h)) { const koyu = h === 'firtina';
     const T = LT ? (koyu ? ['rgba(190,198,214,.95)', 'rgba(110,122,146,.95)'] : ['rgba(255,255,255,.96)', 'rgba(170,184,206,.92)'])
       : koyu ? ['rgba(140,152,176,.95)', 'rgba(52,62,86,.95)'] : h === 'kar' ? ['rgba(246,249,253,.96)', 'rgba(160,176,204,.92)'] : ['rgba(214,222,236,.95)', 'rgba(110,126,156,.92)'];
     isik(ox, oy, 240, LT ? '120,135,160' : (koyu ? '10,16,30' : '20,30,50'), LT ? .18 : .35);
-    bulut(ox + 44 + Math.sin(t / 6000) * 4, oy - 28, .55, T, .85);
+    bulut(ox + 22 + Math.sin(t / 6000) * 4, oy - 12, .5, T, .85);
     if (koyu && flash > 0) { a.save(); a.globalCompositeOperation = LT ? 'source-over' : 'lighter'; isik(ox - 20, oy + 30, 170, LT ? '255,255,255' : '190,210,255', flash * .55); a.restore(); }
-    bulut(ox + 12 + Math.sin(t / 4800 + 1) * 5, oy - 12, .62, T, .92);
+    bulut(ox - 6 + Math.sin(t / 4800 + 1) * 4, oy + 2, .58, T, .92);
     if (koyu) { if (flash <= 0 && R() < .006) { flash = 1; const b = [[ox - 20, oy + 34]]; while (b.length < 6) b.push([b[b.length - 1][0] + (R() - .5) * 26, b[b.length - 1][1] + 17]); bolt = b; }
       if (flash > .6 && bolt) { a.save(); a.strokeStyle = LT ? 'rgba(255,200,40,.95)' : 'rgba(255,248,214,.95)'; a.lineWidth = 2; a.lineJoin = 'round'; a.shadowColor = '#BFD4FF'; a.shadowBlur = 18; a.beginPath(); a.moveTo(...bolt[0]); for (const q of bolt) a.lineTo(...q); a.stroke(); a.restore(); }
       flash -= dt * .0025; } }
