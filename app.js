@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.3';
+const VERSION = 'Bara Web 2.4';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -491,10 +491,8 @@ function rangeStats(sp, se, now) {
   const sd = Math.sqrt(vals.reduce((a, b) => a + (b - avg) ** 2, 0) / vals.length);
   let mx = cur[0], mn = cur[0]; for (const x of cur) { if (x[1] > mx[1]) mx = x; if (x[1] < mn[1]) mn = x; }
   const load = se.k === 'mw', sum = a => a.reduce((s, x) => s + x[1], 0);
-  let days = [];
-  if (load && sp.d > 1) { const m = new Map(); for (const [t, v] of cur) { const k = dayKey(t); if (!m.has(k)) m.set(k, { t: new Date(t).setHours(0, 0, 0, 0), e: 0 }); m.get(k).e += v * .25; } days = [...m.values()].sort((a, b) => a.t - b.t); }
   return { from, pts, last: cur[cur.length - 1], avg, sd, mx, mn, prevAvg: prevOk ? sum(prev) / prev.length : null,
-    energy: load ? sum(cur) * .25 : null, prevEnergy: load && prevOk ? sum(prev) * .25 : null, days };
+    energy: load ? sum(cur) * .25 : null, prevEnergy: load && prevOk ? sum(prev) * .25 : null };
 }
 
 function rangeCard() {
@@ -515,20 +513,13 @@ function rangeCard() {
   const kpis = `<div class="rc-kg">${k1}${kpi('Ortalama', nf(st.avg, se.dg), se.u, chg(st.avg, st.prevAvg))}${kpi('En yüksek', nf(st.mx[1], se.dg), se.u, `<div class="rc-n f">${tt(st.mx[0])}</div>`)}${kpi('En düşük', nf(st.mn[1], se.dg), se.u, `<div class="rc-n f">${tt(st.mn[0])}</div>`)}</div>
     <div class="row xs" style="gap:8px"><span class="f">Dalgalanma</span><div class="nc-prog grow" style="height:3px"><i style="width:${Math.max(2, Math.min(100, pct))}%;background:${col}"></i></div><span class="m">±${nf(st.sd, se.dg + (se.k === 'mw' ? 0 : 1))} ${se.u} · %${nf(pct, 1)}</span></div>`;
   const band = sp.d > 1;
-  RC = { pts: st.pts, band, dg: se.dg, u: se.u, daily: sp.d === 30, col };
+  RC = { pts: st.pts, band, dg: se.dg, u: se.u, daily: sp.d === 30, col, fr: st.pts.map(p => Math.max(0, Math.min(1, (p.t + sp.b * 3e4 - st.from) / (now - st.from)))) };
   let ax;
   if (sp.d === 1) ax = [0, 6, 12, 18, 24].map(h => { const d = new Date(st.from + h * 36e5); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; });
   else if (sp.d === 7) ax = [0, 1, 2, 3, 4, 5, 6].map(i => TR_GUN[new Date(st.from + i * 864e5 + 432e5).getDay()]);
   else ax = [0, 1, 2, 3, 4, 5].map(i => { const d = new Date(st.from + i * 6 * 864e5); return `${d.getDate()} ${TR_AY[d.getMonth()]}`; });
   const legend = band ? `<div class="row m xs" style="gap:14px"><span><i class="rc-lg" style="background:${col}"></i>${sp.d === 7 ? '2 saatlik' : 'Günlük'} ortalama</span><span><i class="rc-lg" style="background:${col};opacity:.3"></i>En düşük – en yüksek</span></div>` : '';
-  let bars = '';
-  if (st.days.length) {
-    const td = dayKey(now), full = st.days.filter(d => dayKey(d.t) !== td), eo = (full.length ? full : st.days).reduce((a, d) => a + d.e, 0) / (full.length || st.days.length);
-    const em = Math.max(1, ...st.days.map(d => d.e)), lbl = sp.d === 7;
-    bars = `<div style="margin-top:4px"><div class="row" style="align-items:baseline"><span class="grow" style="font-weight:500;font-size:13px">Günlük enerji</span><span class="m xs">ortalama ${nf(eo, 0)} MWh/gün</span></div>
-      <div class="rc-bars" style="gap:${lbl ? 8 : 3}px"><div class="rc-avg" style="bottom:${eo / em * 100}%"></div>${st.days.map(d => `<div title="${new Date(d.t).getDate()} ${TR_AY[new Date(d.t).getMonth()]}: ${nf(d.e, 0)} MWh" style="height:${Math.max(2, d.e / em * 100)}%;border-radius:${lbl ? 6 : 3}px ${lbl ? 6 : 3}px 2px 2px;background:linear-gradient(${col},${col}40);opacity:${dayKey(d.t) === td || d.e < eo * .8 ? .5 : 1}"></div>`).join('')}</div>
-      ${lbl ? `<div class="row f xs" style="gap:8px">${st.days.map(d => `<span class="grow" style="flex:1;text-align:center">${nf(d.e, 0)}</span>`).join('')}</div>` : ''}</div>`;
-  }
+  const bars = '';
   return `<div class="g rc" style="padding:12px 12px 10px">${head}${kpis}
     <div class="rc-cw">${rangeSvg(-1)}<div class="rc-tip"></div></div>
     <div class="row f xs" style="justify-content:space-between">${ax.map(a => `<span>${a}</span>`).join('')}</div>${legend}${bars}</div>`;
@@ -538,7 +529,7 @@ function rangeSvg(hov) {
   const { pts, band, dg, col } = RC, W = 320, H = 140, top = 6, h = H - 10;
   const lo0 = Math.min(...pts.map(p => band ? p.lo : p.avg)), hi0 = Math.max(...pts.map(p => band ? p.hi : p.avg));
   const pad = (hi0 - lo0) * .08 || 1, a = lo0 - pad, b = hi0 + pad;
-  const X = i => pts.length < 2 ? W / 2 : W * i / (pts.length - 1), Y = v => top + h * (1 - (v - a) / (b - a));
+  const X = i => W * RC.fr[i], Y = v => top + h * (1 - (v - a) / (b - a));
   let g = '';
   for (let k = 0; k <= 3; k++) { const y = top + h * k / 3; g += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)" ${k < 3 ? 'stroke-dasharray="4 6"' : ''} vector-effect="non-scaling-stroke"/>`; }
   let band_ = '', line = '', fill = '';
@@ -565,13 +556,13 @@ function rangeHover(ev, end) {
   const cw = box, tip = cw.querySelector('.rc-tip');
   if (end) { cw.querySelector('.rc-svg').outerHTML = rangeSvg(-1); tip.style.opacity = 0; return; }
   const r = cw.getBoundingClientRect(), n = RC.pts.length;
-  const i = n < 2 ? 0 : Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (n - 1));
+  const f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); let i = 0; RC.fr.forEach((q, k) => { if (Math.abs(q - f) < Math.abs(RC.fr[i] - f)) i = k; });
   cw.querySelector('.rc-svg').outerHTML = rangeSvg(i);
   const p = RC.pts[i], d = new Date(p.t);
   const time = RC.daily ? `${d.getDate()} ${TR_AY[d.getMonth()]} ${['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'][d.getDay()]}` : stampT(p.t);
   tip.innerHTML = `<span class="m">${time}</span>&nbsp; ${nf(p.avg, RC.dg)} ${RC.u}` + (RC.band ? `<div class="m xs">${nf(p.lo, RC.dg)} – ${nf(p.hi, RC.dg)}</div>` : '');
   tip.style.opacity = 1;
-  const x = n < 2 ? r.width / 2 : r.width * i / (n - 1), w = tip.offsetWidth;
+  const x = r.width * RC.fr[i], w = tip.offsetWidth;
   tip.style.left = Math.max(0, Math.min(r.width - w, x - w / 2)) + 'px';
 }
 document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) rangeHover(e); });
