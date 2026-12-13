@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.2';
+const VERSION = 'Bara Web 2.3';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -375,9 +375,10 @@ function homeView() {
   const tiles = [['YG bara', 'kV'], ['OG bara', 'kV'], ['Trafo yükü', 'MW']];
   const L = homeLayout();
   const block = {};
-  block.vardiya = dutyCard();
-  block.degerler = `<div class="row" style="gap:8px">${tiles.map(([n, u], i) => `<div class="g grow" style="padding:10px;border-radius:18px"><div class="m sm ell">${n}</div><div class="row" style="gap:3px;align-items:baseline"><span class="t" style="font-size:21px;font-weight:600">${fmtNum(series[i][series[i].length - 1])}</span><span class="m sm">${u}</span></div></div>`).join('')}</div>
-`;
+  // Vardiya ve değerler art arda ise tek kartta birleşir
+  const vis = L.order.filter(k => k !== 'hava' && !L.hidden.includes(k));
+  block.vardiya = nowCard(series, true, vis[vis.indexOf('vardiya') + 1] === 'degerler');
+  block.degerler = vis[vis.indexOf('degerler') - 1] === 'vardiya' ? '' : nowCard(series, false, true);
   block.grafik = rangeCard();
   block.sema = schemaCard();
   const cards = L.order.filter(k => k !== 'hava' && !L.hidden.includes(k)).map(k => block[k]);
@@ -388,7 +389,7 @@ function homeView() {
 // Tek hat şeması: dokununca aşağı açılır; iki parmakla yakınlaştır, tek parmakla kaydır, çift dokun sıfırla
 const SEMA_SVG = `<svg id="sema" viewBox="0 0 400 860" fill="none" stroke-linecap="round" stroke-linejoin="round"> <defs> <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8FB2FF"/></marker> <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2BD49A"/></marker> <g id="toprak" stroke="#FFC83D" stroke-width="2"><path d="M0 -8v16M-5 -5v10M-10 -2v4"/></g> </defs> <!-- 170 kV bara --> <text x="200" y="28" text-anchor="middle" fill="#8FB2FF" font-size="13" font-weight="600">170 kV</text> <line x1="60" y1="44" x2="340" y2="44" stroke="#8FB2FF" stroke-width="4" marker-start="url(#okm)" marker-end="url(#okm)"/> <text x="40" y="49" text-anchor="end" fill="#EAF1FF" font-size="12">Belkıs</text> <text x="360" y="49" fill="#EAF1FF" font-size="12">Kilis</text> <circle cx="200" cy="44" r="5" fill="#8FB2FF"/> <g stroke="#8FB2FF" stroke-width="2.5"> <!-- iniş --> <line x1="200" y1="44" x2="200" y2="110"/> <!-- 9700-B topraklama --> <line x1="200" y1="96" x2="160" y2="96"/> <line x1="160" y1="96" x2="138" y2="84"/> <line x1="130" y1="96" x2="112" y2="96"/> <!-- 9707 ayırıcı --> <line x1="200" y1="110" x2="200" y2="128"/> <line x1="200" y1="150" x2="214" y2="124"/> <line x1="200" y1="150" x2="200" y2="210"/> <!-- 9700-A topraklama --> <line x1="200" y1="196" x2="160" y2="196"/> <line x1="160" y1="196" x2="138" y2="184"/> <line x1="130" y1="196" x2="112" y2="196"/> <!-- 9706 kesici --> <line x1="200" y1="210" x2="200" y2="232"/> <rect x="189" y="232" width="22" height="40" rx="4" fill="#14284A"/> <line x1="200" y1="272" x2="200" y2="330"/> <!-- 9700 topraklama --> <line x1="200" y1="312" x2="160" y2="312"/> <line x1="160" y1="312" x2="138" y2="300"/> <line x1="130" y1="312" x2="112" y2="312"/> <!-- 9705 ayırıcı --> <line x1="200" y1="330" x2="200" y2="346"/> <line x1="200" y1="368" x2="214" y2="342"/> <line x1="200" y1="368" x2="200" y2="392"/> </g> <circle cx="200" cy="96" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="196" r="3.5" fill="#8FB2FF"/> <circle cx="200" cy="312" r="3.5" fill="#8FB2FF"/> <use href="#toprak" x="108" y="96"/><use href="#toprak" x="108" y="196"/><use href="#toprak" x="108" y="312"/> <text x="150" y="76" text-anchor="end" fill="#A3B3CE" font-size="11">9700-B</text> <text x="224" y="142" fill="#EAF1FF" font-size="12">9707</text> <text x="150" y="176" text-anchor="end" fill="#A3B3CE" font-size="11">9700-A</text> <text x="224" y="256" fill="#EAF1FF" font-size="12">9706</text> <text x="150" y="292" text-anchor="end" fill="#A3B3CE" font-size="11">9700</text> <text x="224" y="360" fill="#EAF1FF" font-size="12">9705</text> <!-- Transformatör A --> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="2.5"/> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="2.5"/> <text x="234" y="408" fill="#EAF1FF" font-size="12" font-weight="600">Transformatör A</text> <text x="234" y="424" fill="#A3B3CE" font-size="11">170/36 kV</text> <text x="234" y="439" fill="#A3B3CE" font-size="11">30/50 MVA</text> <text x="234" y="454" fill="#A3B3CE" font-size="11">EKOS</text> <!-- 36 kV taraf --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="200" y1="468" x2="200" y2="500"/> <rect x="189" y="500" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="200" y1="540" x2="200" y2="590"/> <line x1="200" y1="570" x2="160" y2="570"/> <line x1="160" y1="570" x2="138" y2="558"/> <line x1="130" y1="570" x2="112" y2="570"/> <line x1="200" y1="590" x2="200" y2="604"/> <line x1="200" y1="626" x2="214" y2="600"/> <line x1="200" y1="626" x2="200" y2="660"/> </g> <circle cx="200" cy="570" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="108" y="570"/> <text x="224" y="524" fill="#EAF1FF" font-size="12">1H01</text> <text x="224" y="539" fill="#A3B3CE" font-size="11">36 kV TR-A giriş</text> <!-- 36 kV bara --> <line x1="80" y1="660" x2="320" y2="660" stroke="#2BD49A" stroke-width="4"/> <circle cx="200" cy="660" r="5" fill="#2BD49A"/> <text x="236" y="652" fill="#2BD49A" font-size="13" font-weight="600">36 kV</text> <!-- 1H02 Nizip OSB --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="90" y1="660" x2="90" y2="688"/> <rect x="79" y="688" width="22" height="40" rx="4" fill="#0F2A2A"/> <line x1="90" y1="728" x2="90" y2="790" marker-end="url(#oky)"/> <line x1="90" y1="745" x2="60" y2="745"/> <line x1="60" y1="745" x2="44" y2="733"/> <line x1="38" y1="745" x2="28" y2="745"/> </g> <circle cx="90" cy="745" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="24" y="745"/> <text x="90" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H02</text> <text x="90" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">36 kV Nizip OSB</text> <!-- 1H03 Yardımcı servis --> <g stroke="#2BD49A" stroke-width="2.5"> <line x1="310" y1="660" x2="310" y2="712"/> <line x1="310" y1="694" x2="276" y2="694"/> <line x1="276" y1="694" x2="260" y2="706"/> <line x1="254" y1="694" x2="244" y2="694"/> <circle cx="310" cy="726" r="14"/> <circle cx="310" cy="748" r="14"/> <line x1="310" y1="762" x2="310" y2="790" marker-end="url(#oky)"/> </g> <circle cx="310" cy="694" r="3.5" fill="#2BD49A"/> <use href="#toprak" x="240" y="694"/> <text x="310" y="818" text-anchor="middle" fill="#EAF1FF" font-size="12">1H03</text> <text x="310" y="834" text-anchor="middle" fill="#A3B3CE" font-size="11">Yardımcı servis</text> <g id="akis" fill="none" stroke-linecap="round"> <path d="M64 44 H336" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 44 V392" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 468 V660" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H90 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M200 660 H310 V712" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> <path d="M310 762 V790" stroke="#E6FFF6" stroke-width="5" stroke-dasharray="2 22"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.6s" repeatCount="indefinite"/></path> </g><g id="nabiz" fill="none"> <circle cx="200" cy="414" r="22" stroke="#8FB2FF" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="200" cy="446" r="22" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="726" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> <circle cx="310" cy="748" r="14" stroke="#2BD49A" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0.9;0" dur="4.4s" repeatCount="indefinite"/><animate attributeName="stroke-width" values="2;9;2" dur="4.4s" repeatCount="indefinite"/></circle> </g> </svg>`;
 function schemaCard() {
-  return `<div class="g sema ${UI.semaOpen ? 'acik' : ''}" id="semaKart"><div class="row click" style="padding:14px" data-act="sema"><div class="grow"><div style="font-weight:500">Tek hat şeması</div><div class="m sm" id="semaAlt">${UI.semaOpen ? 'Kapatmak için dokun' : 'Dokun, aşağı açılsın'}</div></div><span class="m semaok">${ico('down')}</span></div>
+  return `<div class="g sema ${UI.semaOpen ? 'acik' : ''}" id="semaKart"><div class="row click" style="padding:12px 14px;gap:10px" data-act="sema"><span class="nc-ic" style="color:${acc('#FFC83D')};background:color-mix(in srgb,${acc('#FFC83D')} 14%,transparent)">${ico('bolt')}</span><div class="grow"><div style="font-weight:500">Tek hat şeması</div><div class="m sm" id="semaAlt">${UI.semaOpen ? 'Kapatmak için dokun' : 'Belkıs → Mobil TM → Nizip OSB'}</div></div><span class="m semaok">${ico('down')}</span></div>
   <div class="govde"><div class="ic"><div class="alan" id="semaAlan">${SEMA_SVG}</div></div></div></div>`;
 }
 const SZ = { s: 1, x: 0, y: 0, min: 1 };
@@ -431,6 +432,35 @@ function semaBind() {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => a.addEventListener(n, e => { pts.delete(e.pointerId); pinch = null; }));
   a.addEventListener('wheel', e => { if (!e.ctrlKey && SZ.s <= SZ.min * 1.01 && e.deltaY > 0) return; e.preventDefault(); const [x, y] = rel(e); semaZoom(SZ.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); }, { passive: false });
 }
+// Ana sayfa üst kartı: vardiyadaki kişi (kalan süre, ilerleme, sonraki) ve altında üç değer + minik 24 saat grafiği
+const SPARK = ['#7FB0FF', '#C49BFF', '#5EE0C0'];
+function sparkSvg(v, col) {
+  if (v.length < 2) return '<div style="height:22px"></div>';
+  const lo = Math.min(...v), hi = Math.max(...v), sp = (hi - lo) || 1, W = 100, H = 22;
+  const p = v.map((x, i) => `${(i / (v.length - 1) * W).toFixed(2)},${(1 + (H - 2) * (1 - (x - lo) / sp)).toFixed(2)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="display:block;width:100%;height:22px;margin-top:4px;overflow:visible"><polyline points="${p}" fill="none" stroke="${col}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function leftText(ms) { const m = Math.max(0, Math.floor(ms / 6e4)); return m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ' ' + (m % 60) + ' dk' : ''} kaldı` : `${m} dk kaldı`; }
+function nowCard(series, showShift, showValues) {
+  let top = '';
+  if (showShift) {
+    const now = Date.now(), d = onDuty(now), main = d.find(x => !x.backup), backups = d.filter(x => x.backup);
+    const t0 = new Date(now), t1 = new Date(now + 864e5);
+    const next = dutiesAround(t0).concat(dutiesAround(t1)).filter(x => !x.backup && x.start > now && !(main && x.name === main.name && x.start === main.end)).sort((a, b) => a.start - b.start)[0];
+    const av = main ? avatar(personByName(main.name), 36, main.name) : `<span class="avatar" style="width:36px;height:36px">${ico('user')}</span>`;
+    const name = main ? esc(main.name) : (S.shifts.length ? 'Şu an kimse görünmüyor' : 'Çizelge girilmemiş');
+    const sub = main ? `${range(main)} · ${leftText(main.end - now)}` : 'Şu an vardiyada';
+    const pr = main ? Math.min(100, Math.max(0, (now - main.start) / (main.end - main.start) * 100)) : 0;
+    top = `<div style="padding:11px 12px;display:flex;flex-direction:column;gap:9px">
+      <div class="row" style="gap:10px">${av}<div class="grow" style="min-width:0"><div class="row" style="gap:6px">${main ? '<span class="nc-dot"></span>' : ''}<span class="ell" style="font-weight:500;font-size:15px">${name}</span></div><div class="m sm ell">${sub}</div></div>
+      ${next ? `<div style="text-align:right;flex:none"><div class="f xs">Sonraki</div><div class="m sm">${esc(next.name.split(' ')[0])} ${p2(new Date(next.start).getHours())}:${p2(new Date(next.start).getMinutes())}</div></div>` : ''}</div>
+      ${main ? `<div class="nc-prog"><i style="width:${pr}%;background:linear-gradient(90deg,${acc('#5EE0C0')},${acc('#7FB0FF')})"></i></div>` : ''}
+      ${backups.length ? `<div class="m sm ell">Yedek: ${backups.map(b => esc(b.name) + ' (' + range(b) + ')').join(', ')}</div>` : ''}</div>`;
+  }
+  const tiles = [['YG bara', 'kV'], ['OG bara', 'kV'], ['Trafo yükü', 'MW']];
+  const vals = showValues ? `<div class="nc-vals" ${showShift ? 'style="border-top:1px solid var(--line)"' : ''}>${tiles.map(([n, u], i) => `<div><div class="m xs ell">${n}</div><div class="row" style="gap:3px;align-items:baseline"><span style="font-size:19px;font-weight:500">${fmtNum(series[i][series[i].length - 1])}</span><span class="m xs">${u}</span></div>${sparkSvg(series[i], acc(SPARK[i]))}</div>`).join('')}</div>` : '';
+  return `<div class="g" style="padding:0">${top}${vals}</div>`;
+}
 function dutyCard() {
   const d = onDuty();
   if (d.length) return `<div class="g col" style="padding:14px"><div class="m sm">Şu an vardiyada</div>${d.map(x => `<div class="row">${avatar(personByName(x.name), 42, x.name)}<div class="grow"><div style="font-weight:500;font-size:16px" class="ell">${esc(x.name)}</div><div class="m sm">${range(x)}</div></div>${x.backup ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yedek</span>` : ''}</div>`).join('')}</div>`;
@@ -470,20 +500,20 @@ function rangeStats(sp, se, now) {
 function rangeCard() {
   const sp = SPANS[UI.span], se = SERIES[UI.chart], col = acc(se.col), now = Date.now();
   const st = rangeStats(sp, se, now);
-  const seg = `<div class="rc-seg">${SPANS.map((x, i) => `<div class="${UI.span === i ? 'on' : ''}" data-act="span" data-v="${i}">${x.l}</div>`).join('')}</div>`;
-  const chips = `<div class="row" style="gap:6px">${SERIES.map((x, i) => `<div class="chip grow ${UI.chart === i ? 'on' : ''}" style="text-align:center" data-act="chart" data-v="${i}">${x.c}</div>`).join('')}</div>`;
-  const head = `<div style="font-weight:500">${sp.t}</div>${seg}${chips}`;
-  if (!st) { RC = null; return `<div class="g rc" style="padding:14px">${head}<div class="m sm" style="height:110px;display:flex;align-items:center;justify-content:center">Bu aralıkta veri yok</div></div>`; }
+  const seg = `<div class="rc-seg">${['24 sa', '7 gün', '30 gün'].map((x, i) => `<div class="${UI.span === i ? 'on' : ''}" data-act="span" data-v="${i}">${x}</div>`).join('')}</div>`;
+  const tabs = `<div class="rc-tabs">${SERIES.map((x, i) => `<div class="${UI.chart === i ? 'on' : ''}" style="--c:${acc(x.col)}" data-act="chart" data-v="${i}">${x.c}</div>`).join('')}<span class="grow"></span><span class="f xs">${se.u}</span></div>`;
+  const head = `<div class="row"><div class="grow" style="font-weight:500">Grafik</div>${seg}</div>${tabs}`;
+  if (!st) { RC = null; return `<div class="g rc" style="padding:12px 12px 10px">${head}<div class="m sm" style="height:110px;display:flex;align-items:center;justify-content:center">Bu aralıkta veri yok</div></div>`; }
+  const tt = t => sp.d === 1 ? `${p2(new Date(t).getHours())}:${p2(new Date(t).getMinutes())}` : stampT(t);
   const vs = sp.d === 1 ? 'önceki 24 saate göre' : `önceki ${sp.d} güne göre`;
-  const chg = (a, b) => { if (b == null || !b) return ''; const p = (a - b) / b * 100; return `<div class="xs" style="color:var(--${p >= 0 ? 'ok' : 'bad'})">${p >= 0 ? '▲' : '▼'} %${nf(Math.abs(p), 1)} ${vs}</div>`; };
-  const kpi = (l, v, u, extra) => `<div class="rc-k"><div class="m sm">${l}</div><div class="rc-v">${v}<small> ${u}</small></div>${extra}</div>`;
+  const chg = (a, b) => { if (b == null || !b) return ''; const p = (a - b) / b * 100; return `<div class="rc-n" title="${vs}" style="color:var(--${p >= 0 ? 'ok' : 'bad'})">${p >= 0 ? '▲' : '▼'} %${nf(Math.abs(p), 0)}</div>`; };
+  const kpi = (l, v, u, extra) => `<div><div class="rc-n f">${l}</div><div class="rc-v">${v}<small> ${u}</small></div>${extra}</div>`;
   let k1;
-  if (st.energy != null) { const g = st.energy >= 1000; k1 = kpi('Aktarılan enerji', nf(g ? st.energy / 1000 : st.energy, g ? 2 : 0), g ? 'GWh' : 'MWh', chg(st.energy, st.prevEnergy)); }
-  else k1 = kpi('Son değer', nf(st.last[1], se.dg), se.u, `<div class="f xs">${stampT(st.last[0])}</div>`);
+  if (st.energy != null) { const g = st.energy >= 1000; k1 = kpi('Enerji', nf(g ? st.energy / 1000 : st.energy, g ? 2 : 0), g ? 'GWh' : 'MWh', chg(st.energy, st.prevEnergy)); }
+  else k1 = kpi('Son', nf(st.last[1], se.dg), se.u, `<div class="rc-n f">${tt(st.last[0])}</div>`);
   const pct = st.avg ? Math.abs(st.sd / st.avg * 100) : 0;
-  const kpis = `<div class="rc-kg">${k1}${kpi('Ortalama', nf(st.avg, se.dg), se.u, chg(st.avg, st.prevAvg))}
-    ${kpi('En yüksek', nf(st.mx[1], se.dg), se.u, `<div class="f xs">${stampT(st.mx[0])}</div>`)}${kpi('En düşük', nf(st.mn[1], se.dg), se.u, `<div class="f xs">${stampT(st.mn[0])}</div>`)}</div>
-    <div class="rc-k row" style="align-items:center"><div class="grow"><div class="m sm">Dalgalanma</div><div class="f xs">Değerin ortalamadan ortalama sapması</div></div><div style="font-weight:500">±${nf(st.sd, se.dg + (se.k === 'mw' ? 0 : 1))} ${se.u} · %${nf(pct, 1)}</div></div>`;
+  const kpis = `<div class="rc-kg">${k1}${kpi('Ortalama', nf(st.avg, se.dg), se.u, chg(st.avg, st.prevAvg))}${kpi('En yüksek', nf(st.mx[1], se.dg), se.u, `<div class="rc-n f">${tt(st.mx[0])}</div>`)}${kpi('En düşük', nf(st.mn[1], se.dg), se.u, `<div class="rc-n f">${tt(st.mn[0])}</div>`)}</div>
+    <div class="row xs" style="gap:8px"><span class="f">Dalgalanma</span><div class="nc-prog grow" style="height:3px"><i style="width:${Math.max(2, Math.min(100, pct))}%;background:${col}"></i></div><span class="m">±${nf(st.sd, se.dg + (se.k === 'mw' ? 0 : 1))} ${se.u} · %${nf(pct, 1)}</span></div>`;
   const band = sp.d > 1;
   RC = { pts: st.pts, band, dg: se.dg, u: se.u, daily: sp.d === 30, col };
   let ax;
@@ -499,13 +529,13 @@ function rangeCard() {
       <div class="rc-bars" style="gap:${lbl ? 8 : 3}px"><div class="rc-avg" style="bottom:${eo / em * 100}%"></div>${st.days.map(d => `<div title="${new Date(d.t).getDate()} ${TR_AY[new Date(d.t).getMonth()]}: ${nf(d.e, 0)} MWh" style="height:${Math.max(2, d.e / em * 100)}%;border-radius:${lbl ? 6 : 3}px ${lbl ? 6 : 3}px 2px 2px;background:linear-gradient(${col},${col}40);opacity:${dayKey(d.t) === td || d.e < eo * .8 ? .5 : 1}"></div>`).join('')}</div>
       ${lbl ? `<div class="row f xs" style="gap:8px">${st.days.map(d => `<span class="grow" style="flex:1;text-align:center">${nf(d.e, 0)}</span>`).join('')}</div>` : ''}</div>`;
   }
-  return `<div class="g rc" style="padding:14px">${head}${kpis}
+  return `<div class="g rc" style="padding:12px 12px 10px">${head}${kpis}
     <div class="rc-cw">${rangeSvg(-1)}<div class="rc-tip"></div></div>
     <div class="row f xs" style="justify-content:space-between">${ax.map(a => `<span>${a}</span>`).join('')}</div>${legend}${bars}</div>`;
 }
 
 function rangeSvg(hov) {
-  const { pts, band, dg, col } = RC, W = 320, H = 170, top = 6, h = H - 10;
+  const { pts, band, dg, col } = RC, W = 320, H = 140, top = 6, h = H - 10;
   const lo0 = Math.min(...pts.map(p => band ? p.lo : p.avg)), hi0 = Math.max(...pts.map(p => band ? p.hi : p.avg));
   const pad = (hi0 - lo0) * .08 || 1, a = lo0 - pad, b = hi0 + pad;
   const X = i => pts.length < 2 ? W / 2 : W * i / (pts.length - 1), Y = v => top + h * (1 - (v - a) / (b - a));
@@ -524,8 +554,8 @@ function rangeSvg(hov) {
   const cur = hov >= 0 ? `<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${H}" stroke="var(--muted)" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>` : '';
   const labels = [0, 1, 2, 3].map(k => { const y = (top + h * k / 3) / H * 100; return `<span class="f" style="position:absolute;left:2px;font-size:10px;top:calc(${y}% ${k === 0 ? '+ 1px' : '- 14px'})">${nf(b - (b - a) * k / 3, dg)}</span>`; }).join('');
   const dot = `<span class="rc-dot" style="left:${X(i) / W * 100}%;top:${Y(pts[i].avg) / H * 100}%;background:${col}"></span>`;
-  return `<div class="rc-svg" style="position:relative;height:170px"><svg viewBox="0 0 ${W} ${H}" width="100%" height="170" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="rcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
-    ${g}${band_}${fill}${line}<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--faint)" stroke-opacity=".6" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>${cur}</svg>${labels}${dot}</div>`;
+  return `<div class="rc-svg" style="position:relative;height:140px"><svg viewBox="0 0 ${W} ${H}" width="100%" height="140" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="rcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${g}${a < 0 && b > 0 ? `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)" stroke-opacity=".45" vector-effect="non-scaling-stroke"/>` : ''}${band_}${fill}${line}<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--faint)" stroke-opacity=".6" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>${cur}</svg>${labels}${dot}</div>`;
 }
 
 // Grafiğe dokunup kaydırınca o noktanın değeri
@@ -774,7 +804,7 @@ document.addEventListener('click', async ev => {
     case 'sema': {
       UI.semaOpen = !UI.semaOpen;
       const k = $('#semaKart'); if (k) k.classList.toggle('acik', UI.semaOpen);
-      const t = $('#semaAlt'); if (t) t.textContent = UI.semaOpen ? 'Kapatmak için dokun' : 'Dokun, aşağı açılsın';
+      const t = $('#semaAlt'); if (t) t.textContent = UI.semaOpen ? 'Kapatmak için dokun' : 'Belkıs → Mobil TM → Nizip OSB';
       if (UI.semaOpen) setTimeout(semaFit, 360);
       break;
     }
