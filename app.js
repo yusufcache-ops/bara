@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.0';
+const VERSION = 'Bara Web 2.1';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -77,14 +77,14 @@ function wxAd(w) { const c = w.code; if (c === 0) return w.day ? 'Güneşli' : '
   if (c === 85 || c === 86) return 'Kar sağanağı'; if (c === 95) return 'Gök gürültülü fırtına'; if (c >= 96) return 'Dolulu fırtına'; return 'Bulutlu'; }
 function wxIkon(w) {
   let k = wxKey(w), svg = WX_IKON[k];
-  if (k === 'bulut' && !w.day) svg = svg.replace(/<circle cx="16.5" cy="8" r="3.6"[^>]*\/>/, ''); // bulutlu gecede güneş yok
+  if (k === 'bulut' && !w.day) svg = svg.replace(/<circle cx="16.5" cy="8" r="3.6"[^>]*\/>/, '').replace(/(<path class="drift"[^>]*\/>)/, '<g transform="translate(0 -1.3)">$1</g>'); // bulutlu gecede güneş yok, bulut ortalanır
   if (document.documentElement.classList.contains('light')) svg = svg.replace(/#E3EAF6|#D6E0F0|#D0D9E8/g, '#9AA9C2').replace(/#B9C7DE/g, '#8C9BB5').replace(/#CFDCFF/g, '#6F86C4').replace(/fill="#fff"/g, 'fill="#7A8FB8"');
   return svg;
 }
 function weatherClock() {
   const now = new Date(), hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hava = '';
-  if (WX.v) hava = `<span class="wpill"><span class="wxi">${wxIkon(WX.v)}</span>${WX.v.temp}°</span>`;
+  if (WX.v) hava = `<span class="wpill wpi"><span class="wxi">${wxIkon(WX.v)}</span>${WX.v.temp}°</span>`;
   return `<span id="wcHava">${hava}</span><span class="wpill" id="wcSaat">${hhmm}</span>`;
 }
 async function fetchWeather() {
