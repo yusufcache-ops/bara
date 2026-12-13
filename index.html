@@ -136,6 +136,14 @@ button{font:inherit;color:inherit}
 :root.light .inp{border-color:rgba(11,27,51,.14)}
 .tag-kurucu{color:#C49BFF;background:rgba(196,155,255,.15)}:root.light .tag-kurucu{color:#6D3FD9;background:rgba(109,63,217,.12)}
 .wxc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;transition:opacity 1s}
+.wxi{display:flex}.wxi svg{width:22px;height:22px;overflow:visible}
+/* ikon animasyonları */
+.rot{animation:rot 20s linear infinite;transform-origin:12px 12px}@keyframes rot{to{transform:rotate(360deg)}}
+.pulse{animation:pu 3.5s ease-in-out infinite;transform-origin:12px 12px}@keyframes pu{50%{transform:scale(1.08);opacity:.85}}
+.drift{animation:dft 4s ease-in-out infinite}@keyframes dft{50%{transform:translateX(1.6px)}}
+.rd{animation:rd 1.1s linear infinite}.rd2{animation-delay:.37s}.rd3{animation-delay:.74s}@keyframes rd{0%{transform:translateY(-1px);opacity:0}25%{opacity:1}100%{transform:translateY(4px);opacity:0}}
+.flk{animation:flk 2.6s steps(1) infinite}@keyframes flk{0%,100%{opacity:0}8%{opacity:1}12%{opacity:.2}16%{opacity:1}24%{opacity:0}}
+.twk{animation:twk 2.2s ease-in-out infinite}@keyframes twk{50%{opacity:.25}}
 </style>
 </head>
 <body>
