@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 1.8';
+const VERSION = 'Bara Web 1.9';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -69,9 +69,10 @@ function weatherClock() {
 async function fetchWeather() {
   if (WX.v && Date.now() - WX.at < 15 * 60e3) return;
   try {
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=37.01&longitude=37.79&current=temperature_2m,weather_code,is_day&timezone=auto');
-    const c = (await r.json()).current;
-    WX.v = { temp: Math.round(c.temperature_2m), code: c.weather_code, day: c.is_day === 1 }; WX.at = Date.now();
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=37.01&longitude=37.79&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&forecast_days=1&timezone=auto');
+    const j = await r.json(), c = j.current;
+    const ms = k => { try { return new Date(j.daily[k][0]).getTime() || 0; } catch (_) { return 0; } }; // yerel saat (timezone=auto)
+    WX.v = { temp: Math.round(c.temperature_2m), code: c.weather_code, day: c.is_day === 1, sunrise: ms('sunrise'), sunset: ms('sunset') }; WX.at = Date.now();
     const h = $('#wcHava'); if (h) h.outerHTML = weatherClock().split('<span class="wpill" id="wcSaat">')[0];
   } catch (_) { /* internet yoksa hava görünmez */ }
 }
@@ -957,6 +958,10 @@ function bulutCiz(c,x,y,s,al){ // yumuşak çok toplu bulut
   g.addColorStop(0,`rgba(225,233,247,${al})`);g.addColorStop(1,'rgba(225,233,247,0)');c.fillStyle=g;c.beginPath();c.arc(x+dx*90*s,y+dy*60*s,110*s*rr,0,7);c.fill();}}
 function simsek(){const p=[[W*(.25+R()*.5),0]];while(p[p.length-1][1]<H*.45)p.push([p[p.length-1][0]+(R()-.5)*50,p[p.length-1][1]+20+R()*30]);return p;}
 function kare(){t+=16;a.clearRect(0,0,W,H);o.clearRect(0,0,W,H);
+ // gece yağmur/kar/sis/fırtına/bulut daha koyu; gün doğumu/batımı ±30 dk ufukta turuncu-pembe ışık
+ if(WX.v&&!WX.v.day&&hava!=='gunes'&&hava!=='gece'){a.fillStyle='rgba(0,0,0,.3)';a.fillRect(0,0,W,H);}
+ if(WX.v){const nw=Date.now();const tw=Math.max(0,...[WX.v.sunrise,WX.v.sunset].filter(x=>x>0).map(x=>Math.min(1,Math.max(0,1-Math.abs(nw-x)/18e5))));
+  if(tw>0){const g=a.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.35,'rgba(0,0,0,0)');g.addColorStop(.7,`rgba(255,111,160,${.2*tw})`);g.addColorStop(1,`rgba(255,154,91,${.42*tw})`);a.fillStyle=g;a.fillRect(0,0,W,H);}}
  if(hava==='gunes'){ // ışık hüzmeleri + parıltı + uçuşan toz
   const cx=W-30,cy=-20;a.save();a.filter='blur(6px)';a.translate(cx,cy);a.rotate(t/60000);
   for(let i=0;i<9;i++){a.rotate(Math.PI*2/9);const g=a.createLinearGradient(0,0,0,H*1.1);g.addColorStop(0,'rgba(255,224,150,.085)');g.addColorStop(1,'rgba(255,224,150,0)');a.fillStyle=g;a.beginPath();a.moveTo(0,0);a.lineTo(-38-12*Math.sin(t/2000+i),H*1.1);a.lineTo(38+12*Math.sin(t/2300+i),H*1.1);a.fill();}
