@@ -3,7 +3,7 @@
 const URL_ = 'https://faihavximmitsxnrxqqp.supabase.co';
 const KEY = 'sb_publishable_f230ZKWEuezzL8Xvoqq-uA_iOWX4vyG';
 const DOMAIN = 'bara.local';
-const VERSION = 'Bara Web 2.1';
+const VERSION = 'Bara Web 2.2';
 const NO_PERM = 'Bunun için yetkin yok, yöneticiye başvur';
 const SLOT = 15 * 60000;
 
@@ -176,7 +176,15 @@ const loaders = {
   kullanicilar: async () => { S.people = await api('GET', '/rest/v1/kullanicilar?select=*') || []; loadPhotos(); },
   vardiya_cizelge: async () => { S.shifts = (await api('GET', '/rest/v1/vardiya_cizelge?select=ay,veri') || []).map(r => ({ ay: r.ay, rows: (r.veri?.kisiler || []).map(k => ({ ad: k.ad, kodlar: k.kodlar || [] })) })); },
   dosyalar: async () => { S.files = await api('GET', '/rest/v1/dosyalar?select=*&order=zaman.desc') || []; },
-  ytbs_giris: async () => { const from = new Date(Date.now() - 26 * 36e5).toISOString(); S.ytbs = (await api('GET', `/rest/v1/ytbs_giris?select=*&zaman=gte.${from}&order=zaman.asc`) || []).map(e => ({ ...e, t: Date.parse(e.zaman) })); },
+  // Son 31 gün (grafiğin 30 gün görünümü için); sunucu tek istekte en fazla 1000 satır verdiğinden sayfalı okunur
+  ytbs_giris: async () => {
+    const from = new Date(Date.now() - 31 * 864e5).toISOString(), out = [];
+    for (let off = 0; off <= 20000; off += 1000) {
+      const page = await api('GET', `/rest/v1/ytbs_giris?select=*&zaman=gte.${from}&order=zaman.asc&limit=1000&offset=${off}`) || [];
+      out.push(...page); if (page.length < 1000) break;
+    }
+    S.ytbs = out.map(e => ({ ...e, t: Date.parse(e.zaman) }));
+  },
   ytbs_elle: async () => { S.manual = (await api('GET', '/rest/v1/ytbs_elle?select=*&order=zaman.desc&limit=1') || []).map(e => ({ ...e, t: Date.parse(e.zaman) })); },
   ytbs_durum: async () => { S.durum = (await api('GET', '/rest/v1/ytbs_durum?id=eq.bot&select=*') || [])[0] || null; },
 };
@@ -279,7 +287,7 @@ function dayPlan(day) {
 const range = d => { const f = t => { const x = new Date(t); return pad(x.getHours()) + ':00'; }; const e = new Date(d.end); return f(d.start) + '-' + (e.getHours() === 0 && e.getMinutes() === 0 ? '24:00' : f(d.end)); };
 
 // ---------- uygulama durumu ----------
-const UI = { tab: sessionStorage.getItem('tab') || 'home', drawer: false, section: null, search: '', modal: null, chart: 2, menuFile: null, shiftDay: 0, shiftMonth: null, monthOpen: false, showAll: false };
+const UI = { span: 0, tab: sessionStorage.getItem('tab') || 'home', drawer: false, section: null, search: '', modal: null, chart: 2, menuFile: null, shiftDay: 0, shiftMonth: null, monthOpen: false, showAll: false };
 // Açık temada pastel ikon renklerinin okunur koyu karşılıkları
 const LIGHT_ACC = { '#7FB0FF': '#2F6BD9', '#9DBBFF': '#2F6BD9', '#8FB2FF': '#2F6BD9', '#5EE0C0': '#0E8F72', '#2BD49A': '#0E7A55', '#FFC83D': '#B07A00', '#FFCF5A': '#B07A00',
   '#C49BFF': '#6D3FD9', '#FF8FA3': '#C8364F', '#A9B8D4': '#55688A', '#A3B3CE': '#55688A', '#DCE7FF': '#55688A' };
@@ -353,7 +361,7 @@ function header(title, sub, action = '') {
 // Ana sayfa kartları: sıra ve gizlenenler (her tarayıcıda ayrı, Profil > Ana sayfa)
 const HOME_DEF = ['vardiya', 'degerler', 'grafik', 'sema', 'hava'];
 const HOME_INFO = { vardiya: ['Şu an vardiyada', 'Vardiyadaki kişi ve kalan süre', 'book', '#5EE0C0'], degerler: ['Değerler', 'Son YG, OG ve yük', 'bolt', '#9DBBFF'],
-  grafik: ['24 saat grafiği', 'Son 24 saatin değerleri', 'chart', '#FF8FA3'], sema: ['Tek hat şeması', 'Aşağı açılan şema', 'bolt', '#FFC83D'], hava: ['Saat ve hava', 'Üst çubuktaki haplar', 'moon', '#A3B3CE'] };
+  grafik: ['Grafik', '24 saat, 7 gün ve 30 günün değerleri', 'chart', '#FF8FA3'], sema: ['Tek hat şeması', 'Aşağı açılan şema', 'bolt', '#FFC83D'], hava: ['Saat ve hava', 'Üst çubuktaki haplar', 'moon', '#A3B3CE'] };
 function homeLayout() {
   let o = []; let h = [];
   try { o = JSON.parse(localStorage.getItem('ana_sira') || '[]').filter(k => HOME_DEF.includes(k)); h = JSON.parse(localStorage.getItem('ana_gizli') || '[]'); } catch (_) {}
@@ -365,18 +373,12 @@ function homeView() {
   const ok = S.ytbs.filter(e => e.t >= from && e.durum === 'ok');
   const series = [ok.map(e => e.yg).filter(v => v != null), ok.map(e => e.og).filter(v => v != null), ok.map(e => e.mw).filter(v => v != null)];
   const tiles = [['YG bara', 'kV'], ['OG bara', 'kV'], ['Trafo yükü', 'MW']];
-  const data = series[UI.chart], unit = tiles[UI.chart][1];
   const L = homeLayout();
   const block = {};
   block.vardiya = dutyCard();
   block.degerler = `<div class="row" style="gap:8px">${tiles.map(([n, u], i) => `<div class="g grow" style="padding:10px;border-radius:18px"><div class="m sm ell">${n}</div><div class="row" style="gap:3px;align-items:baseline"><span class="t" style="font-size:21px;font-weight:600">${fmtNum(series[i][series[i].length - 1])}</span><span class="m sm">${u}</span></div></div>`).join('')}</div>
 `;
-  block.grafik = `<div class="g" style="padding:14px" ><div class="row"><span class="grow" style="font-weight:500">Son 24 saat</span><span class="m sm">${unit}</span></div>
-  <div class="row" style="gap:6px;margin:10px 0">${['YG', 'OG', 'Yük'].map((l, i) => `<div class="chip grow ${UI.chart === i ? 'on' : ''}" style="text-align:center" data-act="chart" data-v="${i}">${l}</div>`).join('')}</div>
-  ${lineChart(data)}
-  <div class="row f xs" style="margin-top:6px"><span class="grow">24 saat önce</span><span>şimdi</span></div>
-  ${data.length ? `<div class="row m sm" style="margin-top:6px"><span class="grow">En düşük ${fmtNum(Math.min(...data))} ${unit}</span><span>En yüksek ${fmtNum(Math.max(...data))} ${unit}</span></div>` : ''}
-  </div>`;
+  block.grafik = rangeCard();
   block.sema = schemaCard();
   const cards = L.order.filter(k => k !== 'hava' && !L.hidden.includes(k)).map(k => block[k]);
   return `<div class="page">
@@ -434,20 +436,118 @@ function dutyCard() {
   if (d.length) return `<div class="g col" style="padding:14px"><div class="m sm">Şu an vardiyada</div>${d.map(x => `<div class="row">${avatar(personByName(x.name), 42, x.name)}<div class="grow"><div style="font-weight:500;font-size:16px" class="ell">${esc(x.name)}</div><div class="m sm">${range(x)}</div></div>${x.backup ? `<span class="tag" style="color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)">Yedek</span>` : ''}</div>`).join('')}</div>`;
   return `<div class="g row" style="padding:14px"><span class="avatar" style="width:42px;height:42px">${ico('user')}</span><div><div class="m sm">Şu an vardiyada</div><div style="font-weight:500;font-size:16px">${S.shifts.length ? 'Şu an kimse görünmüyor' : 'Çizelge girilmemiş'}</div></div></div>`;
 }
-function lineChart(v) {
-  const W = 320, H = 150;
-  let grid = '';
-  for (let k = 0; k <= 3; k++) grid += `<line x1="0" x2="${W}" y1="${H * k / 3}" y2="${H * k / 3}" stroke="var(--line)" ${k < 3 ? 'stroke-dasharray="4 6"' : ''}/>`;
-  if (v.length < 2) return `<div style="position:relative"><svg viewBox="0 0 ${W} ${H}" width="100%" height="150" preserveAspectRatio="none">${grid}</svg><div class="m sm" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">Henüz veri yok</div></div>`;
-  const lo = Math.min(...v), hi = Math.max(...v), sp = (hi - lo) || 1;
-  const pts = v.map((x, i) => [W * i / (v.length - 1), H * .08 + H * .84 * (1 - (x - lo) / sp)]);
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2; d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`; }
-  const last = pts[pts.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="150" preserveAspectRatio="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>${grid}
-  <path d="${d} L${last[0]},${H} L0,${H}Z" fill="url(#lg)"/><path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-  <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--brand)" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+// ---------- Ana sayfa grafiği: 24 saat / 7 gün / 30 gün ----------
+const SPANS = [{ l: '24 saat', t: 'Son 24 saat', d: 1, b: 15 }, { l: '7 gün', t: 'Son 7 gün', d: 7, b: 120 }, { l: '30 gün', t: 'Son 30 gün', d: 30, b: 1440 }];
+const SERIES = [{ c: 'YG', u: 'kV', dg: 1, col: '#7FB0FF', k: 'yg' }, { c: 'OG', u: 'kV', dg: 2, col: '#C49BFF', k: 'og' }, { c: 'Yük', u: 'MW', dg: 1, col: '#5EE0C0', k: 'mw' }];
+const TR_AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'], TR_GUN = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const nf = (v, d) => v.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const p2 = n => String(n).padStart(2, '0');
+const stampT = t => { const d = new Date(t); return `${d.getDate()} ${TR_AY[d.getMonth()]} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
+let RC = null; // grafiğin noktaları (dokununca değer göstermek için)
+
+function rangeStats(sp, se, now) {
+  const from = sp.d === 1 ? now - 864e5 : (() => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (sp.d - 1)); return d.getTime(); })();
+  const len = now - from;
+  const ok = S.ytbs.filter(e => e.durum === 'ok' && e[se.k] != null).map(e => [e.t, +e[se.k]]);
+  const cur = ok.filter(([t]) => t >= from && t <= now);
+  if (!cur.length) return null;
+  const prev = ok.filter(([t]) => t >= from - len && t < from);
+  const prevOk = prev.length >= (len / 9e5) / 2; // önceki dönem yarı yarıya dolu değilse karşılaştırma yok
+  const groups = new Map();
+  for (const [t, v] of cur) { const k = sp.d === 30 ? dayKey(t) : Math.floor((t - from) / (sp.b * 6e4)); if (!groups.has(k)) groups.set(k, { t: sp.d === 30 ? new Date(t).setHours(0, 0, 0, 0) : from + k * sp.b * 6e4, v: [] }); groups.get(k).v.push(v); }
+  const pts = [...groups.values()].sort((a, b) => a.t - b.t).map(g => ({ t: g.t, avg: g.v.reduce((a, b) => a + b, 0) / g.v.length, lo: Math.min(...g.v), hi: Math.max(...g.v) }));
+  const vals = cur.map(x => x[1]), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const sd = Math.sqrt(vals.reduce((a, b) => a + (b - avg) ** 2, 0) / vals.length);
+  let mx = cur[0], mn = cur[0]; for (const x of cur) { if (x[1] > mx[1]) mx = x; if (x[1] < mn[1]) mn = x; }
+  const load = se.k === 'mw', sum = a => a.reduce((s, x) => s + x[1], 0);
+  let days = [];
+  if (load && sp.d > 1) { const m = new Map(); for (const [t, v] of cur) { const k = dayKey(t); if (!m.has(k)) m.set(k, { t: new Date(t).setHours(0, 0, 0, 0), e: 0 }); m.get(k).e += v * .25; } days = [...m.values()].sort((a, b) => a.t - b.t); }
+  return { from, pts, last: cur[cur.length - 1], avg, sd, mx, mn, prevAvg: prevOk ? sum(prev) / prev.length : null,
+    energy: load ? sum(cur) * .25 : null, prevEnergy: load && prevOk ? sum(prev) * .25 : null, days };
 }
+
+function rangeCard() {
+  const sp = SPANS[UI.span], se = SERIES[UI.chart], col = acc(se.col), now = Date.now();
+  const st = rangeStats(sp, se, now);
+  const seg = `<div class="rc-seg">${SPANS.map((x, i) => `<div class="${UI.span === i ? 'on' : ''}" data-act="span" data-v="${i}">${x.l}</div>`).join('')}</div>`;
+  const chips = `<div class="row" style="gap:6px">${SERIES.map((x, i) => `<div class="chip grow ${UI.chart === i ? 'on' : ''}" style="text-align:center" data-act="chart" data-v="${i}">${x.c}</div>`).join('')}</div>`;
+  const head = `<div style="font-weight:500">${sp.t}</div>${seg}${chips}`;
+  if (!st) { RC = null; return `<div class="g rc" style="padding:14px">${head}<div class="m sm" style="height:110px;display:flex;align-items:center;justify-content:center">Bu aralıkta veri yok</div></div>`; }
+  const vs = sp.d === 1 ? 'önceki 24 saate göre' : `önceki ${sp.d} güne göre`;
+  const chg = (a, b) => { if (b == null || !b) return ''; const p = (a - b) / b * 100; return `<div class="xs" style="color:var(--${p >= 0 ? 'ok' : 'bad'})">${p >= 0 ? '▲' : '▼'} %${nf(Math.abs(p), 1)} ${vs}</div>`; };
+  const kpi = (l, v, u, extra) => `<div class="rc-k"><div class="m sm">${l}</div><div class="rc-v">${v}<small> ${u}</small></div>${extra}</div>`;
+  let k1;
+  if (st.energy != null) { const g = st.energy >= 1000; k1 = kpi('Aktarılan enerji', nf(g ? st.energy / 1000 : st.energy, g ? 2 : 0), g ? 'GWh' : 'MWh', chg(st.energy, st.prevEnergy)); }
+  else k1 = kpi('Son değer', nf(st.last[1], se.dg), se.u, `<div class="f xs">${stampT(st.last[0])}</div>`);
+  const pct = st.avg ? Math.abs(st.sd / st.avg * 100) : 0;
+  const kpis = `<div class="rc-kg">${k1}${kpi('Ortalama', nf(st.avg, se.dg), se.u, chg(st.avg, st.prevAvg))}
+    ${kpi('En yüksek', nf(st.mx[1], se.dg), se.u, `<div class="f xs">${stampT(st.mx[0])}</div>`)}${kpi('En düşük', nf(st.mn[1], se.dg), se.u, `<div class="f xs">${stampT(st.mn[0])}</div>`)}</div>
+    <div class="rc-k row" style="align-items:center"><div class="grow"><div class="m sm">Dalgalanma</div><div class="f xs">Değerin ortalamadan ortalama sapması</div></div><div style="font-weight:500">±${nf(st.sd, se.dg + (se.k === 'mw' ? 0 : 1))} ${se.u} · %${nf(pct, 1)}</div></div>`;
+  const band = sp.d > 1;
+  RC = { pts: st.pts, band, dg: se.dg, u: se.u, daily: sp.d === 30, col };
+  let ax;
+  if (sp.d === 1) ax = [0, 6, 12, 18, 24].map(h => { const d = new Date(st.from + h * 36e5); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; });
+  else if (sp.d === 7) ax = [0, 1, 2, 3, 4, 5, 6].map(i => TR_GUN[new Date(st.from + i * 864e5 + 432e5).getDay()]);
+  else ax = [0, 1, 2, 3, 4, 5].map(i => { const d = new Date(st.from + i * 6 * 864e5); return `${d.getDate()} ${TR_AY[d.getMonth()]}`; });
+  const legend = band ? `<div class="row m xs" style="gap:14px"><span><i class="rc-lg" style="background:${col}"></i>${sp.d === 7 ? '2 saatlik' : 'Günlük'} ortalama</span><span><i class="rc-lg" style="background:${col};opacity:.3"></i>En düşük – en yüksek</span></div>` : '';
+  let bars = '';
+  if (st.days.length) {
+    const td = dayKey(now), full = st.days.filter(d => dayKey(d.t) !== td), eo = (full.length ? full : st.days).reduce((a, d) => a + d.e, 0) / (full.length || st.days.length);
+    const em = Math.max(1, ...st.days.map(d => d.e)), lbl = sp.d === 7;
+    bars = `<div style="margin-top:4px"><div class="row" style="align-items:baseline"><span class="grow" style="font-weight:500;font-size:13px">Günlük enerji</span><span class="m xs">ortalama ${nf(eo, 0)} MWh/gün</span></div>
+      <div class="rc-bars" style="gap:${lbl ? 8 : 3}px"><div class="rc-avg" style="bottom:${eo / em * 100}%"></div>${st.days.map(d => `<div title="${new Date(d.t).getDate()} ${TR_AY[new Date(d.t).getMonth()]}: ${nf(d.e, 0)} MWh" style="height:${Math.max(2, d.e / em * 100)}%;border-radius:${lbl ? 6 : 3}px ${lbl ? 6 : 3}px 2px 2px;background:linear-gradient(${col},${col}40);opacity:${dayKey(d.t) === td || d.e < eo * .8 ? .5 : 1}"></div>`).join('')}</div>
+      ${lbl ? `<div class="row f xs" style="gap:8px">${st.days.map(d => `<span class="grow" style="flex:1;text-align:center">${nf(d.e, 0)}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  return `<div class="g rc" style="padding:14px">${head}${kpis}
+    <div class="rc-cw">${rangeSvg(-1)}<div class="rc-tip"></div></div>
+    <div class="row f xs" style="justify-content:space-between">${ax.map(a => `<span>${a}</span>`).join('')}</div>${legend}${bars}</div>`;
+}
+
+function rangeSvg(hov) {
+  const { pts, band, dg, col } = RC, W = 320, H = 170, top = 6, h = H - 10;
+  const lo0 = Math.min(...pts.map(p => band ? p.lo : p.avg)), hi0 = Math.max(...pts.map(p => band ? p.hi : p.avg));
+  const pad = (hi0 - lo0) * .08 || 1, a = lo0 - pad, b = hi0 + pad;
+  const X = i => pts.length < 2 ? W / 2 : W * i / (pts.length - 1), Y = v => top + h * (1 - (v - a) / (b - a));
+  let g = '';
+  for (let k = 0; k <= 3; k++) { const y = top + h * k / 3; g += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)" ${k < 3 ? 'stroke-dasharray="4 6"' : ''} vector-effect="non-scaling-stroke"/>`; }
+  let band_ = '', line = '', fill = '';
+  if (pts.length >= 2) {
+    if (band) band_ = `<path d="M${pts.map((p, i) => `${X(i)},${Y(p.hi)}`).join(' L')} L${pts.map((p, i) => `${X(i)},${Y(p.lo)}`).reverse().join(' L')}Z" fill="${col}" fill-opacity=".2"/>`;
+    let d = `M${X(0)},${Y(pts[0].avg)}`;
+    for (let i = 1; i < pts.length; i++) { const mx = (X(i - 1) + X(i)) / 2; d += ` C${mx},${Y(pts[i - 1].avg)} ${mx},${Y(pts[i].avg)} ${X(i)},${Y(pts[i].avg)}`; }
+    if (!band) fill = `<path d="${d} L${X(pts.length - 1)},${H} L0,${H}Z" fill="url(#rcg)"/>`;
+    line = `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  }
+  const avg = pts.reduce((s, p) => s + p.avg, 0) / pts.length;
+  const i = hov >= 0 ? hov : pts.length - 1;
+  const cur = hov >= 0 ? `<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${H}" stroke="var(--muted)" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>` : '';
+  const labels = [0, 1, 2, 3].map(k => { const y = (top + h * k / 3) / H * 100; return `<span class="f" style="position:absolute;left:2px;font-size:10px;top:calc(${y}% ${k === 0 ? '+ 1px' : '- 14px'})">${nf(b - (b - a) * k / 3, dg)}</span>`; }).join('');
+  const dot = `<span class="rc-dot" style="left:${X(i) / W * 100}%;top:${Y(pts[i].avg) / H * 100}%;background:${col}"></span>`;
+  return `<div class="rc-svg" style="position:relative;height:170px"><svg viewBox="0 0 ${W} ${H}" width="100%" height="170" preserveAspectRatio="none" style="display:block"><defs><linearGradient id="rcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${g}${band_}${fill}${line}<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--faint)" stroke-opacity=".6" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>${cur}</svg>${labels}${dot}</div>`;
+}
+
+// Grafiğe dokunup kaydırınca o noktanın değeri
+function rangeHover(ev, end) {
+  const box = ev.target.closest && ev.target.closest('.rc-cw');
+  if (!RC || !box) return;
+  const cw = box, tip = cw.querySelector('.rc-tip');
+  if (end) { cw.querySelector('.rc-svg').outerHTML = rangeSvg(-1); tip.style.opacity = 0; return; }
+  const r = cw.getBoundingClientRect(), n = RC.pts.length;
+  const i = n < 2 ? 0 : Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (n - 1));
+  cw.querySelector('.rc-svg').outerHTML = rangeSvg(i);
+  const p = RC.pts[i], d = new Date(p.t);
+  const time = RC.daily ? `${d.getDate()} ${TR_AY[d.getMonth()]} ${['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'][d.getDay()]}` : stampT(p.t);
+  tip.innerHTML = `<span class="m">${time}</span>&nbsp; ${nf(p.avg, RC.dg)} ${RC.u}` + (RC.band ? `<div class="m xs">${nf(p.lo, RC.dg)} – ${nf(p.hi, RC.dg)}</div>` : '');
+  tip.style.opacity = 1;
+  const x = n < 2 ? r.width / 2 : r.width * i / (n - 1), w = tip.offsetWidth;
+  tip.style.left = Math.max(0, Math.min(r.width - w, x - w / 2)) + 'px';
+}
+document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) rangeHover(e); });
+document.addEventListener('pointerdown', e => rangeHover(e));
+document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') rangeHover(e, true); });
+document.addEventListener('pointerout', e => { if (e.target.closest && e.target.closest('.rc-cw') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.rc-cw'))) rangeHover(e, true); });
 
 // ---------- Vardiya ----------
 function shiftView() {
@@ -670,6 +770,7 @@ document.addEventListener('click', async ev => {
     case 'drawer': UI.drawer = !UI.drawer; render(); break;
     case 'go': go(v); break;
     case 'chart': UI.chart = +v; render(); break;
+    case 'span': UI.span = +v; render(); break;
     case 'sema': {
       UI.semaOpen = !UI.semaOpen;
       const k = $('#semaKart'); if (k) k.classList.toggle('acik', UI.semaOpen);
