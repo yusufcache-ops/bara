@@ -135,11 +135,14 @@ button{font:inherit;color:inherit}
 :root.light .modal .inp,:root.light .modal .btn:not(.pri),:root.light .modal .chip{background:rgba(11,27,51,.06);border-color:rgba(11,27,51,.14)}
 :root.light .inp{border-color:rgba(11,27,51,.14)}
 .tag-kurucu{color:#C49BFF;background:rgba(196,155,255,.15)}:root.light .tag-kurucu{color:#6D3FD9;background:rgba(109,63,217,.12)}
+.wxc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;transition:opacity 1s}
 </style>
 </head>
 <body>
 <div class="bgfx"><i></i><i></i></div>
+<canvas id="wxBack" class="wxc"></canvas>
 <div id="app"></div>
+<canvas id="wxFront" class="wxc" style="z-index:2"></canvas>
 <div id="toast"></div>
 <script src="app.js"></script>
 </body>
